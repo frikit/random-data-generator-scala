@@ -106,10 +106,25 @@ class RecursionTest extends munit.FunSuite {
     val fromBean: Generator[String] = () => rdg[HomeBean](using other).home.city
     val homes = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Address], "city", fromBean).build()
     assert(rdgList[Address](3)(using Rdg(homes)).forall(_.city.nonEmpty))
-    // There Resident.home names Address, which the outer value is building: the parameter check must not see it.
-    val fromResident: Generator[String] = () => rdgGenerator[ResidentBean](using other).sample.resident.name
-    val residents = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Address], "city", fromResident).build()
-    assert(rdg[Address](using Rdg(residents)).city.nonEmpty)
+    // There Resident.home names Address, which the outer value is building: the parameter check must not see it, through
+    // each way the module starts a generation, and through core's ObjectGenerator for a case class root (depth 0).
+    val residentConfig = GeneratorConfig.builder().seed(7L).build()
+    val inner: List[(String, () => String)] = List(
+      "rdg" -> (() => rdg[ResidentBean](using other).resident.name),
+      "rdgList" -> (() => rdgList[ResidentBean](2)(using other).head.resident.name),
+      "sample" -> (() => rdgGenerator[ResidentBean](using other).sample.resident.name),
+      "take" -> (() => rdgGenerator[ResidentBean](using other).take(2).head.resident.name),
+      "lazyList" -> (() => rdgGenerator[ResidentBean](using other).lazyList.head.resident.name),
+      "ObjectGenerator" ->
+        (() =>
+          new io.github.frikit.rdg.generator.`object`.ObjectGenerator(classOf[Resident], residentConfig).generate().name
+        )
+    )
+    inner.foreach { case (way, name) =>
+      val fromResident: Generator[String] = () => name()
+      val residents = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Address], "city", fromResident).build()
+      assert(Try(rdg[Address](using Rdg(residents))).map(_.city.nonEmpty) == Success(true), way)
+    }
     assertEquals(ScalaCaseClassAdapter.building.get, Nil)
   }
 
