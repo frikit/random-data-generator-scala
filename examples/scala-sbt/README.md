@@ -1,7 +1,7 @@
 # Scala + sbt example
 
 A ScalaTest consumer of `random-data-generator-scala_3` and `random-data-generator-scalatest_3`, with core, built by
-sbt 1.13.0 with Scala 3.3.8.
+sbt 1.13.1 with Scala 3.3.9.
 
 ## What it shows
 

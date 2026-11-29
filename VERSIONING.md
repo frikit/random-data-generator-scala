@@ -53,7 +53,7 @@ seeded test changes values only when it moves to a core release that changes the
 | Module | Requirement |
 |:---|:---|
 | All modules | Java 17 or later |
-| All modules | Scala 3.3 or later: compiled with Scala 3.3.8, the LTS line, which newer Scala 3 compilers read |
+| All modules | Scala 3.3 or later: compiled with Scala 3.3.9, the LTS line, which newer Scala 3 compilers read |
 | `random-data-generator-scalatest_3` | ScalaTest 3.2, at the `scalatest-core` version that the module depends on or later |
 | `random-data-generator-munit_3` | MUnit 1, at the `munit` version that the module depends on or later |
 
