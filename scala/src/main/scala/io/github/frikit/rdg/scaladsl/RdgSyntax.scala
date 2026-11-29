@@ -34,6 +34,10 @@ private def explained[R](`type`: Class[?])(body: => R): R =
     case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
         if ScalaLimits.isScalarRoot(`type`) =>
       throw new IllegalArgumentException(ScalaLimits.scalarRoot(`type`), failure)
+    case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
+        // Core could not construct the enum; a type override that failed keeps core's own message.
+        if ScalaLimits.isEnumRoot(`type`) && failure.getCause.isInstanceOf[ReflectiveOperationException] =>
+      throw new IllegalArgumentException(ScalaLimits.enumRoot(`type`), failure)
   }
 
 /**

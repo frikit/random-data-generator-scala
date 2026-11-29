@@ -156,7 +156,8 @@ These shapes fail with a message that names the limit and the way out, unless th
   `objectNullProbability`, an override or `objectMaxDepth` gave it. Core gives null for a case class nested deeper
   than `objectMaxDepth` (5 levels by default); raise it for deeper case classes.
 - **Not supported:** generic case classes (`Box[T]`), tuples and `Either` as parameters, Scala 3 `enum`s and their
-  cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates), case classes inside a class or
+  cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates; for `rdg[MyEnum]` a type override
+  that picks a case is the way out), case classes inside a class or
   trait (declare them at the top level or in an object), case classes with more than one constructor, and Scala
   collections other than `List`, `Vector`, `Seq`, `Set` and `Map` (immutable or `scala.collection`).
 - **`BigDecimal` and `BigInt`** are mapped as a parameter and inside `Option`, `List`, `Vector`, `Seq`, `Set` and
