@@ -47,6 +47,14 @@ class AdapterLimitsTest extends munit.FunSuite {
     assertEquals(rdg[Shape](using Rdg(config)), Shape.Square)
   }
 
+  test("a type override for a Scala 3 enum that fails keeps core's message") {
+    val broken: io.github.frikit.rdg.generator.Generator[Shape] = () => throw new IllegalStateException("no shape")
+    val config = io.github.frikit.rdg.generator.GeneratorConfig.builder().objectOverride(classOf[Shape], broken).build()
+    val message = failure(rdg[Shape](using Rdg(config)))
+    assert(!message.contains("Register a type override"), message)
+    assert(message.contains("no shape"), message)
+  }
+
   test("a collection that is not mapped names the mapped ones") {
     assertMentions(failure(rdg[Mutable]), "parameter 'values'", "List, Vector, Seq, Set and Map")
   }
