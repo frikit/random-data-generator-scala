@@ -12,6 +12,13 @@ updates:
       day: monday
       time: "06:00"
     open-pull-requests-limit: 10
+    # The modules compile with Scala 3.3, the LTS line, which every newer Scala 3 compiler reads; a 3.4+ compiler writes
+    # TASTy that a 3.3 consumer cannot read (AGENTS.md rule 6). sbt 2 is a migration of its own, decided by hand.
+    ignore:
+      - dependency-name: "org.scala-lang:scala3-library_3"
+        versions: [">= 3.4.0"]
+      - dependency-name: "org.scala-sbt:sbt"
+        update-types: ["version-update:semver-major"]
     groups:
       sbt-minor-and-patch:
         update-types:
@@ -27,8 +34,13 @@ updates:
       day: monday
       time: "06:00"
     open-pull-requests-limit: 5
+    # The example stays on the Scala 3.3 LTS line and sbt 1 of the main build, which it shows a consumer using.
     ignore:
       - dependency-name: "io.github.frikit:*"
+      - dependency-name: "org.scala-lang:scala3-library_3"
+        versions: [">= 3.4.0"]
+      - dependency-name: "org.scala-sbt:sbt"
+        update-types: ["version-update:semver-major"]
     groups:
       sbt-example:
         patterns:

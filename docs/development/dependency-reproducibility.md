@@ -98,7 +98,8 @@ nothing resolves failed it ("not in the list", "no longer resolved"); a jar plan
 
 Dependabot's `sbt` ecosystem (`.github/dependabot.yml`) proposes updates of `build.sbt`, `project/plugins.sbt` and
 `project/build.properties`, with minor and patch updates grouped into one pull request a week, and of the sbt example.
-It cannot run the script, so its pull requests to the main build fail the checksum step until a maintainer records
+It proposes neither Scala 3.4 or later, since the modules stay on the 3.3 LTS line (AGENTS.md rule 6), nor sbt 2,
+whose migration is decided by hand; both are ignored for the main build and the sbt example. It cannot run the script, so its pull requests to the main build fail the checksum step until a maintainer records
 the jars. Dependabot has no Mill ecosystem, and does not read `.scalafmt.conf`; those versions, and the Mill
 example's, are updated by hand. After a reviewed update, a Dependabot one included:
 
