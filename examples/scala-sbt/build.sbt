@@ -1,6 +1,6 @@
 // A consumer of random-data-generator-scala and random-data-generator-scalatest, with core, run by
 // scripts/verify_examples_local.sh against the modules published into the repository's .rdg-local-repo/.
-ThisBuild / scalaVersion := "3.3.8"
+ThisBuild / scalaVersion := "3.10.1"
 ThisBuild / organization := "io.github.frikit.rdg.examples"
 
 // The versions under test: -Drdg.version / RDG_VERSION and -Drdg.core.version / RDG_CORE_VERSION.
