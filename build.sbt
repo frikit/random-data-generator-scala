@@ -9,7 +9,7 @@ val munitVersion = "1.3.6"
 
 ThisBuild / organization := "io.github.frikit"
 ThisBuild / version := facts("developmentVersion")
-ThisBuild / scalaVersion := "3.3.8"
+ThisBuild / scalaVersion := "3.10.1"
 ThisBuild / organizationName := "random-data-generator contributors"
 ThisBuild / startYear := Some(2026)
 ThisBuild / licenses := Seq("MIT License" -> url("https://opensource.org/license/mit/"))
