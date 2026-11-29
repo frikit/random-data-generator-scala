@@ -140,11 +140,13 @@ These shapes fail with a message that names the limit and the way out, unless th
 - **Recursive case classes.** A case class that contains itself, directly (`Loop(next: Loop)`), through an `Option`
   (`Chain(next: Option[Chain])`), a collection (`Tree(children: List[Tree])`) or an array (`Grid(cells: Array[Grid])`),
   or through another case class (`Department` and `Employee` that hold each other), fails with a message that names
-  the class, the parameter and the cycle. Through a class that is not a case class (a Java bean whose list holds the
-  case class), it fails with the cycle and the path. Core breaks such a cycle with an instance it has already built or
-  with null, not at `objectMaxDepth`: it gave `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode`
-  walk them, made of a dozen shared instances, and cut the chain of `rdg[Chain]` at two links for every seed. A
-  default for the parameter (`children: List[Tree] = Nil`), which is kept, or a field override is the way out.
+  the class, the parameter and the cycle. A cycle through a class that is not a case class (a Java bean whose list
+  holds the case class) core cuts itself, with null: as the root value (`rdg[Keeper]`) the case class fails with the
+  null message, which names such a cycle; below the root the bean's member holds nulls or earlier instances. Core
+  breaks the cycles that the adapter refuses with an instance it has already built or with null, not at
+  `objectMaxDepth`: it gave `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode` walk them, made of
+  a dozen shared instances, and cut the chain of `rdg[Chain]` at two links for every seed. A default for the parameter
+  (`children: List[Tree] = Nil`), which is kept, or a field override is the way out.
 - **Primitive type arguments.** Scala erases `Option[Int]`, `List[Long]` or `Map[String, Double]` (and `Any`) to
   `Object` in the class file. Declare `Option[java.lang.Integer]`, or give the field an override. Compile-time types
   (a `Mirror`) are an open item before 1.0.

@@ -93,13 +93,24 @@ class RecursionTest extends munit.FunSuite {
     assert(grid.contains("(Grid -> Grid)"), grid)
   }
 
-  test("a case class that contains itself through a class that is not a case class fails with the cycle") {
-    // Core cut the cycle at the bean, so the message was the one for a null parameter, which named other causes.
-    assertEquals(survey(seed => rdg[Keeper](using Rdg.seeded(seed)))(_ => Nil), 300)
+  test("a case class that contains itself through a class that is not a case class fails with a null that names it") {
+    // Core cuts the cycle at the bean with null, so the null message names such a cycle as one of its causes.
     val keeper = messages(intercept[Exception](rdg[Keeper](using Rdg.seeded(1L))))
-    assert(keeper.contains("Cannot generate io.github.frikit.rdg.scaladsl.Keeper (at Keeper.bean.keepers[])"), keeper)
-    assert(keeper.contains("through a class that is not a case class (Keeper -> Keeper)"), keeper)
-    assert(!keeper.contains("resolved to null"), keeper)
+    assert(keeper.contains("parameter 'bean' of io.github.frikit.rdg.scaladsl.Keeper resolved to null"), keeper)
+    assert(keeper.contains("to cut a cycle through a class that is not a case class"), keeper)
+  }
+
+  test("a field override that generates a bean holding a case class that is being built is not refused") {
+    // The override's rdg is a generation of its own, also when its root is a class that core builds itself.
+    val other = Rdg.seeded(7L)
+    val fromBean: Generator[String] = () => rdg[HomeBean](using other).home.city
+    val homes = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Address], "city", fromBean).build()
+    assert(rdgList[Address](3)(using Rdg(homes)).forall(_.city.nonEmpty))
+    // There Resident.home names Address, which the outer value is building: the parameter check must not see it.
+    val fromResident: Generator[String] = () => rdgGenerator[ResidentBean](using other).sample.resident.name
+    val residents = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Address], "city", fromResident).build()
+    assert(rdg[Address](using Rdg(residents)).city.nonEmpty)
+    assertEquals(ScalaCaseClassAdapter.building.get, Nil)
   }
 
   test("a default or a field override for the recursive parameter is the way out") {
