@@ -9,7 +9,7 @@ import mill.scalalib.*
 object app extends ScalaModule {
   override def moduleDir = super.moduleDir / os.up
 
-  def scalaVersion = "3.3.8"
+  def scalaVersion = "3.3.9"
 
   // The versions under test: -Drdg.version / RDG_VERSION and -Drdg.core.version / RDG_CORE_VERSION. Inputs, so that
   // Mill reads them on every run instead of keeping the first run's value.

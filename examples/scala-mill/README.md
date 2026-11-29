@@ -1,7 +1,7 @@
 # Scala + Mill example
 
 An MUnit consumer of `random-data-generator-scala_3` and `random-data-generator-munit_3`, with core, built by Mill
-1.4.0 (`//| mill-version` in `build.mill`) with Scala 3.3.8.
+1.4.0 (`//| mill-version` in `build.mill`) with Scala 3.3.9.
 
 ## What it shows
 

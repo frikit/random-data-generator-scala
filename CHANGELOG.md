@@ -25,5 +25,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The modules build against random-data-generator-core at commit `ff0558b746af` (`1.0.0-dev.ff0558b746af`), whose
   changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
   kRandom, which random-data-generator continues, had no Scala module, so these modules have no predecessor.
+- The modules are compiled with Scala 3.3.9, the 3.3 LTS line, and depend on its `scala3-library_3`.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-scala/commits/main

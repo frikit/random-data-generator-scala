@@ -17,7 +17,7 @@ different core behaviour is a pull request to core first; this repository then m
 ## Prerequisites
 
 - **Java 21** (Temurin recommended) to build: `scripts/install_core.sh` builds core with Gradle, which needs it
-- sbt (any 1.x or 2.x runner; `project/build.properties` selects sbt 1.13.0)
+- sbt (any 1.x or 2.x runner; `project/build.properties` selects sbt 1.13.1)
 - `git`, `python3`, and network access to GitHub unless a checkout of random-data-generator-core sits next to this one
 - Mill 1.x, to run the Mill example (`examples/scala-mill` names the version)
 
