@@ -130,8 +130,10 @@ ScalaTest trait.
   settable field; that is why each `lazy val` holder and bitmap must be named to the context.
 - `objectMaxDepth` does not stop a case class that contains itself: core breaks that cycle with an instance it has
   already built or with null, whatever the depth. Built that way, a `Tree` with `List[Tree]` children had up to 54
-  million nodes as a tree from about a dozen instances, and an `Option` chain was always two links long, which is
-  why the adapter refuses recursion (`RecursionTest`). `objectMaxDepth` does stop a case class nested deeper than it
-  without recursion, with null.
+  million nodes as a tree from about a dozen instances, and `rdg[Chain]` always gave an `Option` chain of two links,
+  which is why the adapter refuses recursion (`RecursionTest`). It refuses a parameter whose type names a case class
+  that is being built, at any depth of type arguments and array components; and, for a cycle through a class that
+  core builds itself, such as a Java bean, a case class that core asks for again while it is being built.
+  `objectMaxDepth` does stop a case class nested deeper than it without recursion, with null.
 - The replay command's MUnit selector is `"*.<test>"`: MUnit globs over `<suite>.<test>`, and `testOnly` has already
   selected the suite.

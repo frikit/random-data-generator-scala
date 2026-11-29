@@ -43,10 +43,11 @@ import scala.jdk.CollectionConverters.*
  *     `BigInt` as the Java numbers, and converted back.
  *
  * The holder fields of `lazy val`s, in the class and its superclasses, are named to the context, so core does not
- * fill them. A parameter whose type contains a case class that is being built, directly, in an `Option` or in a
- * collection, fails before core is asked: core breaks such a cycle with an instance it has already built or with
- * null, which gives values of shared instances without end. A null for a parameter that is not an `Option` fails. The
- * shapes of [[ScalaLimits]] fail with a message that names the limit.
+ * fill them. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
+ * or an array, fails before core is asked: core breaks such a cycle with an instance it has already built or with
+ * null, which gives values of shared instances without end. A case class that core asks for again while it is being
+ * built, through a class that is not a case class, fails the same way. A null for a parameter that is not an `Option`
+ * fails. The shapes of [[ScalaLimits]] fail with a message that names the limit.
  */
 private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAdapter {
 
@@ -58,6 +59,12 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
     val owner = context.getType
     singleton(owner).getOrElse {
       val building = ScalaCaseClassAdapter.building
+      // Asked again for a case class it is building: the cycle runs through a class that core builds, whose members
+      // the parameter check cannot see.
+      if (building.get.contains(owner)) {
+        val cycle = (building.get.takeWhile(_ != owner) :+ owner).reverse :+ owner
+        fail(ScalaLimits.recursiveThrough(owner, cycle, context.getPath))
+      }
       building.set(owner :: building.get)
       try build(context, owner)
       finally building.set(building.get.tail)
@@ -271,6 +278,7 @@ private[scaladsl] object ScalaTypes {
 
   /** Every class that `declared` names: itself, its type arguments, bounds and array components, at any depth. */
   def classesIn(declared: Type): List[Class[?]] = declared match {
+    case array: Class[?] if array.isArray => array :: classesIn(array.getComponentType)
     case plain: Class[?] => List(plain)
     case parameterized: ParameterizedType =>
       classesIn(parameterized.getRawType) ++ parameterized.getActualTypeArguments.toList.flatMap(classesIn)

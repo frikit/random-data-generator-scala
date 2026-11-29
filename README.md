@@ -138,12 +138,13 @@ These shapes fail with a message that names the limit and the way out, unless th
   it is registered; for single values use core's generators with the session's configuration, such as
   `Generators.ofEmail(session.config)`.
 - **Recursive case classes.** A case class that contains itself, directly (`Loop(next: Loop)`), through an `Option`
-  (`Chain(next: Option[Chain])`) or through a collection (`Tree(children: List[Tree])`), or through another case class
-  (`Department` and `Employee` that hold each other), fails with a message that names the class, the parameter and the
-  cycle. Core breaks such a cycle with an instance it has already built or with null, not at `objectMaxDepth`: it gave
-  `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode` walk them, made of a dozen shared
-  instances, and an `Option` chain of always exactly two links. A default for the parameter (`children: List[Tree] =
-  Nil`), which is kept, or a field override is the way out.
+  (`Chain(next: Option[Chain])`), a collection (`Tree(children: List[Tree])`) or an array (`Grid(cells: Array[Grid])`),
+  or through another case class (`Department` and `Employee` that hold each other), fails with a message that names
+  the class, the parameter and the cycle. Through a class that is not a case class (a Java bean whose list holds the
+  case class), it fails with the cycle and the path. Core breaks such a cycle with an instance it has already built or
+  with null, not at `objectMaxDepth`: it gave `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode`
+  walk them, made of a dozen shared instances, and cut the chain of `rdg[Chain]` at two links for every seed. A
+  default for the parameter (`children: List[Tree] = Nil`), which is kept, or a field override is the way out.
 - **Primitive type arguments.** Scala erases `Option[Int]`, `List[Long]` or `Map[String, Double]` (and `Any`) to
   `Object` in the class file. Declare `Option[java.lang.Integer]`, or give the field an override. Compile-time types
   (a `Mirror`) are an open item before 1.0.

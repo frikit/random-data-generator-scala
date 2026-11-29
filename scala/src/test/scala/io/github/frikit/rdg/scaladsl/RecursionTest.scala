@@ -79,9 +79,27 @@ class RecursionTest extends munit.FunSuite {
   }
 
   test("a case class that contains itself through an Option, or directly, fails the same way") {
-    // Through an Option, core cut the cycle at the second link for every seed: the chain was always 2 links long.
+    // Through an Option, core cut the cycle of rdg[Chain] at the second link for every seed.
     assertEquals(survey(seed => rdg[Chain](using Rdg.seeded(seed)))(_.next), 300)
     assert(messages(intercept[Exception](rdg[Loop](using Rdg.seeded(1L)))).contains("(Loop -> Loop)"))
+  }
+
+  test("a case class that contains itself through an array fails the same way") {
+    // Core built these as towers of up to 47 million nodes from at most 11 instances, with a null cell.
+    assertEquals(survey(seed => rdg[Grid](using Rdg.seeded(seed)))(_.cells.toList.filter(_ != null)), 300)
+    assertEquals(survey(seed => rdg[Shelf](using Rdg.seeded(seed)))(_.rows.toList.flatten.filter(_ != null)), 300)
+    val grid = messages(intercept[Exception](rdg[Grid](using Rdg.seeded(1L))))
+    assert(grid.contains("parameter 'cells' of io.github.frikit.rdg.scaladsl.Grid"), grid)
+    assert(grid.contains("(Grid -> Grid)"), grid)
+  }
+
+  test("a case class that contains itself through a class that is not a case class fails with the cycle") {
+    // Core cut the cycle at the bean, so the message was the one for a null parameter, which named other causes.
+    assertEquals(survey(seed => rdg[Keeper](using Rdg.seeded(seed)))(_ => Nil), 300)
+    val keeper = messages(intercept[Exception](rdg[Keeper](using Rdg.seeded(1L))))
+    assert(keeper.contains("Cannot generate io.github.frikit.rdg.scaladsl.Keeper (at Keeper.bean.keepers[])"), keeper)
+    assert(keeper.contains("through a class that is not a case class (Keeper -> Keeper)"), keeper)
+    assert(!keeper.contains("resolved to null"), keeper)
   }
 
   test("a default or a field override for the recursive parameter is the way out") {
