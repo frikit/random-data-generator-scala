@@ -1,0 +1,54 @@
+//| mill-version: 1.4.0
+// A consumer of random-data-generator-scala and random-data-generator-munit, with core, run by
+// scripts/verify_examples_local.sh against the modules published into the repository's .rdg-local-repo/.
+package build
+
+import mill.*
+import mill.scalalib.*
+
+object app extends ScalaModule {
+  override def moduleDir = super.moduleDir / os.up
+
+  def scalaVersion = "3.3.8"
+
+  // The versions under test: -Drdg.version / RDG_VERSION and -Drdg.core.version / RDG_CORE_VERSION. Inputs, so that
+  // Mill reads them on every run instead of keeping the first run's value.
+  def rdgVersion = Task.Input {
+    sys.props.get("rdg.version").orElse(Task.env.get("RDG_VERSION")).getOrElse("1.0.0-SNAPSHOT")
+  }
+  def rdgCoreVersion = Task.Input {
+    sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("1.0.0-dev.ff0558b746af")
+  }
+
+  // Core and the modules come from the repository's own Maven repository, everything else from Maven Central;
+  // neither Maven local nor Ivy local takes part. -Drdg.local.repo / RDG_LOCAL_REPO names another directory.
+  def localRepository = Task.Input {
+    val directory = sys.props
+      .get("rdg.local.repo")
+      .orElse(Task.env.get("RDG_LOCAL_REPO"))
+      .map(os.Path(_, moduleDir))
+      .getOrElse(moduleDir / os.up / os.up / ".rdg-local-repo")
+    directory.toNIO.toUri.toString
+  }
+
+  def repositories = Task { Seq("https://repo1.maven.org/maven2", localRepository()) }
+
+  // Mill puts repositories in front of coursier's defaults, Ivy local and Maven Central; these two alone resolve.
+  // The test module takes the same, as Mill's test modules do.
+  override def repositoriesTask: Task[Seq[coursier.Repository]] = Task.Anon {
+    repositories().map(root => coursier.MavenRepository(root))
+  }
+
+  def mvnDeps = Task {
+    Seq(
+      mvn"io.github.frikit:random-data-generator-core:${rdgCoreVersion()}",
+      mvn"io.github.frikit::random-data-generator-scala:${rdgVersion()}"
+    )
+  }
+
+  object test extends ScalaTests with TestModule.Munit {
+    def mvnDeps = Task {
+      Seq(mvn"io.github.frikit::random-data-generator-munit:${app.rdgVersion()}")
+    }
+  }
+}

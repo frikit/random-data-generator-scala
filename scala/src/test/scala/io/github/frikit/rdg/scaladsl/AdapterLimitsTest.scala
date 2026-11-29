@@ -1,0 +1,67 @@
+/*
+ * Copyright (c) 2026 random-data-generator contributors
+ *
+ * Licensed under the MIT License. See LICENSE in the project root for license information.
+ */
+
+package io.github.frikit.rdg.scaladsl
+
+/** Each shape that this version does not generate fails with a message that names the limit and the way out. */
+class AdapterLimitsTest extends munit.FunSuite {
+
+  private given Rdg = Rdg.seeded(1L)
+
+  /** A case class inside a class is an inner class, whose constructor takes the enclosing instance. */
+  final case class Inner(label: String)
+
+  private def failure(body: => Any): String = {
+    val thrown = intercept[Throwable](body)
+    Iterator.iterate(thrown)(_.getCause).takeWhile(_ != null).map(_.getMessage).mkString(" <- ")
+  }
+
+  private def assertMentions(message: String, parts: String*)(using munit.Location): Unit =
+    parts.foreach(part => assert(message.contains(part), s"'$part' is missing from: $message"))
+
+  test("primitive type arguments name the parameter and the boxed Java type") {
+    assertMentions(failure(rdg[Primitives]), "parameter 'maybe'", "Option[java.lang.Integer]", "field override")
+    assertMentions(failure(rdg[PrimitiveList]), "parameter 'values'", "List[java.lang.Long]")
+    assertMentions(failure(rdg[PrimitiveMap]), "parameter 'values'", "records as Object")
+  }
+
+  test("generic case classes, tuples and Either name the limit") {
+    assertMentions(failure(rdg[Boxed]), "parameter 'value'", "generic case classes are not supported")
+    assertMentions(failure(rdg[Generic[String]]), "parameter 'value'", "generic case classes are not supported")
+    assertMentions(failure(rdg[Pair]), "parameter 'both'", "tuples are not")
+    assertMentions(failure(rdg[Choice]), "parameter 'result'", "is an Either")
+  }
+
+  test("Scala 3 enums and their cases name the limit") {
+    assertMentions(failure(rdg[Drawing]), "parameter 'shape'", "is a Scala 3 enum")
+    assertMentions(failure(rdg[Shape.Circle]), "is a case of a Scala 3 enum")
+  }
+
+  test("a collection that is not mapped names the mapped ones") {
+    assertMentions(failure(rdg[Mutable]), "parameter 'values'", "List, Vector, Seq, Set and Map")
+  }
+
+  test("a trait-typed using parameter that is no field names the limit") {
+    assertMentions(failure(rdg[WithUsing]), "parameter 'ordering'", "never looks up a given instance")
+  }
+
+  test("a sealed trait fails with core's message, since the JVM does not mark it sealed") {
+    val message = failure(rdg[Holder])
+    assert(!message.contains("Scala 3 enum"), message)
+    assertMentions(message, "Unsupported type at 'Holder.payment'", "io.github.frikit.rdg.scaladsl.Payment")
+    assertMentions(message, "No generator is registered")
+  }
+
+  test("an inner case class and several constructors name the limit") {
+    assertMentions(failure(rdg[Inner]), "is an inner class", "Declare it at the top level or in an object")
+    assertMentions(failure(rdg[Several]), "it has 2 constructors")
+  }
+
+  test("core alone builds a class that is not a case class, and fails on its Option, as on an Array[BigDecimal]") {
+    assertMentions(failure(rdg[PlainClass]), "No generator is registered")
+    assertMentions(failure(rdg[Amounts]), "unambiguous declared constructor")
+  }
+}

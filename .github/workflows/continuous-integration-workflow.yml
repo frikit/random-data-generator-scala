@@ -1,0 +1,126 @@
+name: tests + coverage
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its superseded run; every push to main keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every job starts with an empty coursier cache, so each run also checks the recorded checksums against what a fresh
+# checkout resolves (docs/development/dependency-reproducibility.md). Job timeouts only stop hung jobs.
+jobs:
+  build:
+    name: Test & Coverage (Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [ '17', '21', '25' ]
+        include:
+          # sbt runs the tests in its own JVM, on the Java of the entry (sbt -java-home). scripts/install_core.sh
+          # builds core with Gradle, which needs Java 21 or later, so the Java 17 entry, the oldest Java the modules
+          # run on (javaMinimumVersion in rdg.properties), installs core on Java 21.
+          - java: '17'
+            build-java: '21'
+          - java: '21'
+            build-java: '21'
+          - java: '25'
+            build-java: '25'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Set up before the build JDK, which stays JAVA_HOME.
+      - name: Set up Java 17 (Temurin) for the tests
+        id: test-java
+        if: matrix.java == '17'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Java ${{ matrix.build-java }} (Temurin)
+        id: build-java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: ${{ matrix.build-java }}
+          distribution: 'temurin'
+
+      - name: Set up sbt
+        uses: sbt/setup-sbt@67d461eba2c4753196c230e02da850757ba4775e # v1.5.14
+
+      # Until core is on Maven Central, the build uses core at coreRevision (rdg.properties), which this script builds
+      # from a clone of frikit/random-data-generator-core into .rdg-local-repo/.
+      - name: Install the pinned random-data-generator-core
+        run: ./scripts/install_core.sh
+
+      - name: Verify documentation facts
+        if: matrix.java == '21'
+        run: ./scripts/verify_documentation_facts.sh
+
+      - name: Verify repository Markdown links
+        if: matrix.java == '21'
+        run: ./scripts/verify_markdown_links.sh
+
+      - name: Check formatting and license headers, compile, and check the public API
+        if: matrix.java == '21'
+        run: sbt -batch scalafmtCheckAll scalafmtSbtCheck headerCheckAll Test/compile mimaReportBinaryIssues
+
+      - name: Run the tests on Java ${{ matrix.java }} with coverage and the coverage floors
+        env:
+          TEST_JAVA_HOME: ${{ steps.test-java.outputs.path || steps.build-java.outputs.path }}
+        run: sbt -java-home "${TEST_JAVA_HOME}" -batch clean coverage test coverageReport
+
+      # The job started with an empty coursier cache, so every jar in it must be in the list too.
+      - name: Verify dependency checksums, and every jar of the coursier cache
+        run: ./scripts/verify_dependency_checksums.sh --whole-cache
+
+  examples:
+    name: Examples (sbt and Mill, against .rdg-local-repo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MILL_VERSION: '1.4.0'
+      MILL_SHA256: '0c20b9a0b05ea31a5ed633ce0789e43da6a9b2828990b3b6cc2621f2de750a0d'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up sbt
+        uses: sbt/setup-sbt@67d461eba2c4753196c230e02da850757ba4775e # v1.5.14
+
+      # The Mill launcher from Maven Central, checked against its recorded SHA-256 before it runs.
+      - name: Install Mill
+        run: |
+          mkdir -p "${HOME}/.local/bin"
+          curl -fsSL "https://repo1.maven.org/maven2/com/lihaoyi/mill-dist/${MILL_VERSION}/mill-dist-${MILL_VERSION}-mill.sh" -o "${HOME}/.local/bin/mill"
+          echo "${MILL_SHA256}  ${HOME}/.local/bin/mill" | sha256sum --check --strict
+          chmod +x "${HOME}/.local/bin/mill"
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+
+      - name: Show Scala tool versions
+        run: |
+          sbt --script-version
+          mill --version
+
+      - name: Install the pinned random-data-generator-core
+        run: ./scripts/install_core.sh
+
+      - name: Verify examples against the locally published modules
+        env:
+          RDG_REQUIRE_MILL: "true"
+        run: ./scripts/verify_examples_local.sh

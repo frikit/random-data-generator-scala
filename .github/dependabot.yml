@@ -1,0 +1,47 @@
+version: 2
+updates:
+  # Main build: build.sbt, project/plugins.sbt and project/build.properties. Every jar the build resolves is recorded
+  # in dependency-checksums.txt, which Dependabot cannot regenerate, so an sbt pull request fails the checksum step
+  # until a maintainer runs ./scripts/verify_dependency_checksums.sh --write, reviews the diff, and pushes it
+  # (docs/development/dependency-reproducibility.md). Grouping minor and patch updates keeps that to one branch per
+  # week; major updates arrive separately.
+  - package-ecosystem: sbt
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 10
+    groups:
+      sbt-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # The sbt consumer example has no checksum list. random-data-generator itself follows developmentVersion and
+  # coreVersion, so it is ignored. Dependabot has no Mill ecosystem, so examples/scala-mill is updated by hand.
+  - package-ecosystem: sbt
+    directory: "/examples/scala-sbt"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "io.github.frikit:*"
+    groups:
+      sbt-example:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"

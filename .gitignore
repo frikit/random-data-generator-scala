@@ -1,0 +1,21 @@
+# Build output of sbt, the meta-build and Mill
+target/
+**/project/project/
+.bsp/
+out/
+
+# The repository's own Maven repository: the pinned core (scripts/install_core.sh) and the modules published for the
+# consumer examples (scripts/verify_examples_local.sh)
+.rdg-local-repo/
+
+# The global base of sbt --no-global, which scripts/verify_dependency_checksums.sh uses
+**/project/.sbtboot/
+
+# Editors and tools
+.idea/
+.vscode/
+.metals/
+.bloop/
+*.iml
+.DS_Store
+*.log

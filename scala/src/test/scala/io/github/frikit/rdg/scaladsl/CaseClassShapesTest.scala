@@ -1,0 +1,102 @@
+/*
+ * Copyright (c) 2026 random-data-generator contributors
+ *
+ * Licensed under the MIT License. See LICENSE in the project root for license information.
+ */
+
+package io.github.frikit.rdg.scaladsl
+
+import io.github.frikit.rdg.generator.{Generator, GeneratorConfig}
+
+/** Lazy vals in every form, recursive case classes, body vars, later parameter lists and Java-compatible enums. */
+class CaseClassShapesTest extends munit.FunSuite {
+
+  private def messages(failure: Throwable): String =
+    Iterator.iterate(failure)(_.getCause).takeWhile(_ != null).map(_.getMessage).mkString(" <- ")
+
+  test("a @threadUnsafe lazy val is computed from the constructed value, its bitmap untouched") {
+    val values = rdgList[Unsafe](40)(using Rdg.seeded(42L))
+    values.foreach(value => assertEquals(value.doubled, value.seed.toString * 2))
+  }
+
+  test("a lazy val inherited from an abstract class, or from a trait, is computed") {
+    val fromBase = rdgList[FromBase](20)(using Rdg.seeded(42L))
+    assert(fromBase.forall(value => value.baseLazy == "base-computed" && value.baseUnsafe == "base-unsafe"))
+    assert(rdgList[FromTrait](20)(using Rdg.seeded(42L)).forall(_.traitLazy == "trait-computed"))
+  }
+
+  test("a map keeps a null Option value as None") {
+    val noOptional: Generator[java.util.Optional[String]] = () => null
+    val config = GeneratorConfig.builder().seed(2L).objectOverride(classOf[java.util.Optional[?]], noOptional).build()
+    val values = rdgList[OptionalValues](5)(using Rdg(config))
+    assert(values.exists(_.values.nonEmpty), values.toString)
+    assert(values.forall(_.values.values.forall(_.isEmpty)), values.toString)
+  }
+
+  test("a null element fails, among other elements or alone") {
+    var calls = 0
+    val everyOther: Generator[String] = () => { calls += 1; if (calls % 2 == 0) null else "x" }
+    val failure = intercept[Exception](
+      rdg[Tags](using Rdg(GeneratorConfig.builder().seed(1L).objectOverride(classOf[String], everyOther).build()))
+    )
+    assert(messages(failure).contains("An element of parameter 'values'"), messages(failure))
+  }
+
+  test("a case class nested deeper than objectMaxDepth fails and names it, and a higher objectMaxDepth builds it") {
+    val failure = intercept[Exception](rdg[N0](using Rdg.seeded(1L)))
+    assert(messages(failure).contains("resolved to null"), messages(failure))
+    assert(messages(failure).contains("Raise objectMaxDepth"), messages(failure))
+    val deeper = rdg[N0](using Rdg(GeneratorConfig.builder().seed(1L).objectMaxDepth(8).build()))
+    assert(deeper.n.n.n.n.n.n.n.v != null)
+  }
+
+  test("an override may give a narrower number for a primitive parameter, as the constructor widens it") {
+    val five: Generator[Integer] = () => Integer.valueOf(5)
+    val config = GeneratorConfig.builder().seed(1L)
+      .objectOverride(classOf[Counter], "count", five)
+      .objectOverride(classOf[Counter], "ratio", five)
+      .build()
+    val counter = rdg[Counter](using Rdg(config))
+    assertEquals((counter.count, counter.ratio), (5L, 5.0))
+    val narrowing = GeneratorConfig.builder().seed(1L).objectOverride(classOf[Counter], "small", five).build()
+    val failure = intercept[Exception](rdg[Counter](using Rdg(narrowing)))
+    assert(messages(failure).contains("parameter 'small' of io.github.frikit.rdg.scaladsl.Counter"), messages(failure))
+    val text: Generator[String] = () => "5"
+    val wrongType = GeneratorConfig.builder().seed(1L).objectOverride(classOf[Counter], "count", text).build()
+    assert(messages(intercept[Exception](rdg[Counter](using Rdg(wrongType)))).contains("gave a java.lang.String"))
+  }
+
+  test("a var that still holds 0, false or null after construction is filled, any other keeps its value") {
+    val values = rdgList[Vars](10)(using Rdg.seeded(42L))
+    assert(values.forall(_.text == "initial"))
+    assert(values.forall(_.label != null))
+    assert(values.exists(_.count != 0) && values.exists(_.on))
+  }
+
+  test("a later parameter list is generated like the first, and a default there is kept") {
+    given Rdg = Rdg.seeded(6L)
+    assert(rdg[UsingConcrete].settings.isInstanceOf[Settings])
+    assertEquals(rdg[TwoDefaults].b, "B")
+    assertEquals(rdg[TwoDefaults].a, "A")
+    val dependent = rdgList[DependentDefault](5)
+    assert(dependent.forall(value => value.both._2 == value.both._1 + 1), dependent.map(_.both).toString)
+  }
+
+  test("a trait-typed using parameter kept as a field fails with core's message") {
+    val failure = intercept[Exception](rdg[UsingField](using Rdg.seeded(6L)))
+    assert(messages(failure).contains("No generator is registered"), messages(failure))
+  }
+
+  test("a Scala enum that extends java.lang.Enum is generated as a JVM enum") {
+    val colors = rdgList[Paint](20)(using Rdg.seeded(7L)).map(_.color).toSet
+    assert(colors.nonEmpty && colors.subsetOf(Color.values.toSet), colors.toString)
+  }
+
+  test("an override that gives a value of another type names the parameter and the declared type") {
+    val ada: Generator[String] = () => "Ada"
+    val config = GeneratorConfig.builder().seed(1L).objectOverride(classOf[Nick], "nickname", ada).build()
+    val failure = intercept[Exception](rdg[Nick](using Rdg(config)))
+    assert(messages(failure).contains("parameter 'nickname' of io.github.frikit.rdg.scaladsl.Nick"), messages(failure))
+    assert(messages(failure).contains("scala.Option"), messages(failure))
+  }
+}

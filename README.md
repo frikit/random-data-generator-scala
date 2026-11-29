@@ -1,0 +1,211 @@
+# random-data-generator-scala
+
+[![tests + coverage](https://github.com/frikit/random-data-generator-scala/actions/workflows/continuous-integration-workflow.yml/badge.svg)](https://github.com/frikit/random-data-generator-scala/actions/workflows/continuous-integration-workflow.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+random-data-generator is a seeded, locale-aware random and fake-data generation toolkit for Java 17 and later. This
+repository holds its Scala 3 integrations: a Scala API, which also lets object generation build case classes, and
+ScalaTest and MUnit integrations that give each test a seed and report it on failure. The engine and its API live in
+[random-data-generator-core](https://github.com/frikit/random-data-generator-core):
+
+| Repository | What it adds |
+|:---|:---|
+| `random-data-generator-core` | Generators, object generation, schemas, provider hub, locale data |
+| `random-data-generator-java` | JUnit, Jackson 3 and Spring Boot integrations |
+| `random-data-generator-kotlin` | Kotlin DSL and Kotest extensions |
+| `random-data-generator-scala` (this one) | Scala 3 API with ScalaTest and MUnit integrations |
+
+These modules are new: kRandom, which random-data-generator continues, had no Scala module.
+
+## Modules
+
+| Module | Purpose |
+|:---|:---|
+| `scala` | `random-data-generator-scala_3`: `rdg[A]`, `rdgList[A](n)` and `rdgGenerator[A]` over a seeded `Rdg` session, syntax on core's `Generator`, and the construction adapter that builds case classes and case objects |
+| `scalatest` | `random-data-generator-scalatest_3`: `RdgSuite`, a session per test of a synchronous ScalaTest suite, with the seed and replay commands printed on failure |
+| `munit` | `random-data-generator-munit_3`: `RdgSuite` for MUnit's `FunSuite`, with the same contract |
+| `examples/` | Standalone sbt and Mill consumers of the modules |
+| `docs/` | Release and development documentation |
+
+## Current status
+
+- No version is released yet; the first release will be `1.0.0`. Until then the API and seeded output may change;
+  current repository development line: `1.0.0-SNAPSHOT`.
+- Every published module is compiled with Scala 3.3 (the LTS line) for Java 17 (`-release 17`) and runs on Java 17
+  or later; building the repository needs JDK 21 or later.
+- Until random-data-generator-core is on Maven Central, the modules build against the core commit that
+  `coreRevision` in [rdg.properties](rdg.properties) names: `scripts/install_core.sh` builds that commit and
+  publishes it into `.rdg-local-repo/`, a Maven repository of this repository's own, as `coreVersion`.
+- CI runs the tests on Java 17, Java 21 and Java 25, and the sbt and Mill examples.
+- Nothing is published to Maven Central yet; the release workflow is not written
+  ([release runbook](docs/release-runbook.md)).
+
+## Install
+
+Module coordinates (group `io.github.frikit`) of the coming first release:
+
+| Artifact | Java module name |
+|:---|:---|
+| `io.github.frikit:random-data-generator-scala_3:1.0.0` | `io.github.frikit.rdg.scala` (automatic module) |
+| `io.github.frikit:random-data-generator-scalatest_3:1.0.0` | `io.github.frikit.rdg.scalatest` (automatic module) |
+| `io.github.frikit:random-data-generator-munit_3:1.0.0` | `io.github.frikit.rdg.munit` (automatic module) |
+
+```scala
+libraryDependencies ++= Seq(
+  "io.github.frikit" %% "random-data-generator-scala" % "1.0.0" % Test,
+  "io.github.frikit" %% "random-data-generator-scalatest" % "1.0.0" % Test, // or:
+  "io.github.frikit" %% "random-data-generator-munit" % "1.0.0" % Test
+)
+```
+
+Each module brings `random-data-generator-core`; the 1.x line depends on core 1.x. The ScalaTest module brings
+`scalatest-core` 3.2.20 and the MUnit module `munit` 1.3.6, the versions they are built and tested with. No bill of
+materials covers these modules, so declare each module's version.
+
+## Scala API
+
+```scala
+import io.github.frikit.rdg.generator.GeneratorConfig
+import io.github.frikit.rdg.scaladsl.*
+
+final case class Address(street: String, city: String)
+final case class User(name: String, email: String, address: Option[Address], tags: List[String], country: String = "NL")
+
+given Rdg = Rdg.seeded(42L)   // every call below draws from this session
+
+val user = rdg[User]          // email is an email address; country keeps its default
+val users = rdgList[User](10) // the next ten users of the same stream
+val next = rdgGenerator[User] // the session's generator: sample, take(n), lazyList
+
+// A field override, through core's configuration:
+val ada: io.github.frikit.rdg.generator.Generator[String] = () => "Ada"
+val config = GeneratorConfig.builder().seed(42L).objectOverride(classOf[User], "name", ada).build()
+val named = rdg[User](using Rdg(config))
+```
+
+A session (`Rdg(config)`, `Rdg.seeded(seed)`, `Rdg.unseeded()`) holds a core `GeneratorConfig` and one core
+`ObjectGenerator` per class, so repeated calls continue one stream and the same seed repeats the sequence. Without
+a given `Rdg`, each call uses a new unseeded session. A session is not thread-safe.
+
+With the module on the classpath, core's object generation builds a case class through its constructor, with core's
+name semantics, constraints and overrides, and core's annotations such as `@Fake("email")` on the parameter or as
+`@(Fake @field)("email")`; a case object is its one instance. `Option`, `List`, `Vector`, `Seq`, `Set`, `Map`,
+`BigDecimal` and `BigInt` are generated through their Java counterparts. A default parameter value, in any parameter
+list, is kept unless an override names the parameter or its type. A field override gives a value of the parameter's
+declared Scala type, such as `Some("Ada")` for an `Option[String]`; a value of another type fails and names the
+parameter.
+
+## ScalaTest and MUnit
+
+```scala
+import io.github.frikit.rdg.scaladsl.*
+import io.github.frikit.rdg.scalatest.RdgSuite // or io.github.frikit.rdg.munitsupport.RdgSuite with munit.FunSuite
+
+class CheckoutSpec extends org.scalatest.funsuite.AnyFunSuite with RdgSuite {
+  test("rejects a duplicate customer") {
+    val user = rdg[User] // this test's session
+    ...
+  }
+}
+```
+
+Each test gets its own session, seeded with the replay setting when one is set, else the suite's `rdgSeed` pin
+(`override protected def rdgSeed = Some(42L)`), else a random seed. A failing test prints its seed and commands that
+replay it:
+
+```text
+random-data-generator: test 'rejects a duplicate customer' of demo.CheckoutSpec failed with seed 8504434773308442864. Override rdgSeed with Some(8504434773308442864L) in the suite to pin it in source.
+Replay with sbt: sbt 'testOnly demo.CheckoutSpec -- -z "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864'
+Replay with Mill: mill app.test.testOnly 'demo.CheckoutSpec' -- -z "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864
+```
+
+The replay setting is `rdg.scalatest.seed` (ScalaTest's config map, then the system property, then
+`RDG_SCALATEST_SEED`) or `rdg.munit.seed` (the system property, then `RDG_MUNIT_SEED`). Both printed commands pass it
+as a framework argument, which reaches a forked test JVM too.
+
+A helper outside the suite, such as a fixture builder in an object, sees the test's session only if it takes one:
+`def customer()(using Rdg): Customer = rdg[Customer]`. Without the `using` clause its `rdg` takes a new unseeded
+session, so its values do not follow the test's seed and do not replay.
+
+## Limits of this version
+
+These shapes fail with a message that names the limit and the way out, unless the README says otherwise:
+
+- **`rdg[A]` knows only the class of `A`.** `rdg[List[User]]`, `rdg[Option[User]]`, tuples and `Either` fail; use
+  `rdgList[User](n)`.
+- **`rdg[A]` is core's object generation.** A `String`, a number, a `java.time` value, a `UUID` or an array as `A`
+  fails with a message that points to core's generators, with core's failure as its cause, unless a type override for
+  it is registered; for single values use core's generators with the session's configuration, such as
+  `Generators.ofEmail(session.config)`.
+- **Recursive case classes.** A case class that contains itself, directly (`Loop(next: Loop)`), through an `Option`
+  (`Chain(next: Option[Chain])`) or through a collection (`Tree(children: List[Tree])`), or through another case class
+  (`Department` and `Employee` that hold each other), fails with a message that names the class, the parameter and the
+  cycle. Core breaks such a cycle with an instance it has already built or with null, not at `objectMaxDepth`: it gave
+  `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode` walk them, made of a dozen shared
+  instances, and an `Option` chain of always exactly two links. A default for the parameter (`children: List[Tree] =
+  Nil`), which is kept, or a field override is the way out.
+- **Primitive type arguments.** Scala erases `Option[Int]`, `List[Long]` or `Map[String, Double]` (and `Any`) to
+  `Object` in the class file. Declare `Option[java.lang.Integer]`, or give the field an override. Compile-time types
+  (a `Mirror`) are an open item before 1.0.
+- **`Option` content loses its name semantics**: `email: Option[String]` gets a random string, not an email address.
+  Emptiness follows `objectOptionalEmptyProbability`; `objectNullProbability` never makes an `Option` `None`.
+- **No nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, whether
+  `objectNullProbability`, an override or `objectMaxDepth` gave it. Core gives null for a case class nested deeper
+  than `objectMaxDepth` (5 levels by default); raise it for deeper case classes.
+- **Not supported:** generic case classes (`Box[T]`), tuples and `Either` as parameters, Scala 3 `enum`s and their
+  cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates), case classes inside a class or
+  trait (declare them at the top level or in an object), case classes with more than one constructor, and Scala
+  collections other than `List`, `Vector`, `Seq`, `Set` and `Map` (immutable or `scala.collection`).
+- **`BigDecimal` and `BigInt`** are mapped as a parameter and inside `Option`, `List`, `Vector`, `Seq`, `Set` and
+  `Map`; elsewhere, as in `Array[BigDecimal]` or `java.util.List[BigDecimal]`, core fails with "requires one
+  unambiguous declared constructor".
+- **Later parameter lists** are generated like the first; a given instance is never looked up. A parameter of a
+  concrete type is generated, `using` or not; one whose type is a trait or an abstract class fails with this module's
+  message, or with core's "No generator is registered" when it is also a field (`using val`).
+- **Sealed traits** fail with core's "Unsupported type … No generator is registered" message, because the JVM does
+  not mark a Scala sealed trait; register a type override (`objectOverride(classOf[Payment], generator)`).
+- **A class that is not a case class** is built by core alone, so an `Option` or a Scala collection in it fails with
+  core's "No generator is registered".
+- **A case class declared inside a method** has its defaults generated, since its class file has no default getters.
+- **A `var` in the body** is core's: a `var` that still holds `0`, `false` or `null` after construction is filled
+  with a generated value, private ones included; one that starts with any other value keeps it.
+- **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
+- **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); an
+  MUnit test that returns a `Future` sees the session only in its synchronous part; no session outside a test (suite
+  body, `beforeAll`, `beforeEach`, `afterEach`, `afterAll`; an MUnit `FunFixture`'s setup has it); a seed only, no
+  core recipe yet; a test name with a quote, backslash, `$` or backtick makes the replay command select the whole
+  suite; the Mill line names the test module only when it runs under Mill with a plain module path (it reads Mill's
+  sandbox directory, `out/<module>/<task>.dest/sandbox`).
+
+## Build and verify locally
+
+Ensure `java -version` reports Java 21+ before running the local checks.
+
+```bash
+./scripts/install_core.sh          # core at coreRevision, into .rdg-local-repo/
+./scripts/pre_commit_check.sh      # the full gate; it runs install_core.sh too
+./scripts/verify_examples_local.sh # the sbt and Mill examples against the locally published modules
+```
+
+`install_core.sh` builds core from the sibling checkout `../random-data-generator-core` when it has the commit, and
+from GitHub otherwise; it never changes that checkout and never writes to `~/.m2`. `pre_commit_check.sh` runs
+formatting and license headers, link and documentation-fact checks, compilation, the MiMa check, tests with each
+module's coverage floor, and the dependency checksums. See [CONTRIBUTING.md](CONTRIBUTING.md) and
+[AGENTS.md](AGENTS.md).
+
+## Versioning
+
+These modules follow Semantic Versioning from their first release, on their own: only a major release removes or
+breaks public API, and minor and patch releases keep seeded output the same unless a fix restores a documented
+contract. [VERSIONING.md](VERSIONING.md) defines the public API and the platform requirements; check the
+[changelog](CHANGELOG.md) before upgrading.
+
+## Getting help
+
+- [GitHub Issues](https://github.com/frikit/random-data-generator-scala/issues) for bug reports and feature requests
+  in these modules; [core's issues](https://github.com/frikit/random-data-generator-core/issues) for generators and
+  object generation
+
+## License
+
+[MIT](LICENSE)

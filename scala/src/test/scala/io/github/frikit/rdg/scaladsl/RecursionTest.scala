@@ -1,0 +1,100 @@
+/*
+ * Copyright (c) 2026 random-data-generator contributors
+ *
+ * Licensed under the MIT License. See LICENSE in the project root for license information.
+ */
+
+package io.github.frikit.rdg.scaladsl
+
+import io.github.frikit.rdg.generator.{Generator, GeneratorConfig}
+
+import java.util.IdentityHashMap
+import scala.concurrent.duration.*
+import scala.concurrent.{Await, ExecutionContext, Future}
+import scala.util.{Failure, Success, Try}
+
+/**
+ * A case class that contains itself is refused before core is asked. Core would break the cycle with an instance it
+ * has already built or with null, which gave towers of shared instances: up to 54 million nodes for a Tree, counted
+ * as toString, equals and hashCode walk it, and rdg[Forest] did not finish for some seeds.
+ */
+class RecursionTest extends munit.FunSuite {
+
+  private def messages(failure: Throwable): String =
+    Iterator.iterate(failure)(_.getCause).takeWhile(_ != null).map(_.getMessage).mkString(" <- ")
+
+  /** Nodes as a tree, with a memo per instance, so a tower of shared instances is counted without walking it. */
+  private def nodes[A <: AnyRef](root: A)(children: A => Iterable[A]): BigInt = {
+    val memo = new IdentityHashMap[A, BigInt]()
+    def size(node: A): BigInt = Option(memo.get(node)).getOrElse {
+      val computed = children(node).foldLeft(BigInt(1))((sum, child) => sum + size(child))
+      memo.put(node, computed)
+      computed
+    }
+    size(root)
+  }
+
+  /**
+   * For seeds 1 to 300, within a time limit: each call fails with the recursion message, or builds a value under
+   * 10,000 nodes as a tree. Returns how many calls failed.
+   */
+  private def survey[A <: AnyRef](generate: Long => A)(children: A => Iterable[A]): Int = {
+    val run = Future {
+      (1L to 300L).map { seed =>
+        Try(generate(seed)) match {
+          case Failure(failure) =>
+            assert(messages(failure).contains("so the case class contains itself"), s"seed $seed: ${messages(failure)}")
+            1
+          case Success(value) =>
+            val size = nodes(value)(children)
+            assert(size <= 10000, s"seed $seed: $size nodes as a tree")
+            0
+        }
+      }.sum
+    }(ExecutionContext.global)
+    Await.result(run, 60.seconds)
+  }
+
+  test("Tree, Forest and Org fail fast with the recursion message for seeds 1 to 300") {
+    assertEquals(survey(seed => rdg[Tree](using Rdg.seeded(seed)))(_.children), 300)
+    val forest = survey(seed => rdg[Forest](using Rdg.seeded(seed)): AnyRef) {
+      case forest: Forest => forest.trees ++ forest.kinds
+      case tree: Tree => tree.children
+      case _ => Nil
+    }
+    assertEquals(forest, 300)
+    assertEquals(survey(seed => rdg[Org](using Rdg.seeded(seed)))(org => org.parent.toList ++ org.units.values), 300)
+  }
+
+  test("the message names the case class, the parameter, the path and the cycle") {
+    val tree = messages(intercept[Exception](rdg[Forest](using Rdg.seeded(1L))))
+    assert(tree.contains("parameter 'children' of io.github.frikit.rdg.scaladsl.Tree"), tree)
+    assert(tree.contains("contains io.github.frikit.rdg.scaladsl.Tree, which is being built"), tree)
+    assert(tree.contains("(Tree -> Tree)"), tree)
+    assert(tree.contains("(at Forest."), tree)
+    assert(tree.contains("field override"), tree)
+    val mutual = messages(intercept[Exception](rdg[Department](using Rdg.seeded(1L))))
+    assert(mutual.contains("parameter 'department' of io.github.frikit.rdg.scaladsl.Employee"), mutual)
+    assert(mutual.contains("(Department -> Employee -> Department)"), mutual)
+  }
+
+  test("a case class that contains itself through an Option, or directly, fails the same way") {
+    // Through an Option, core cut the cycle at the second link for every seed: the chain was always 2 links long.
+    assertEquals(survey(seed => rdg[Chain](using Rdg.seeded(seed)))(_.next), 300)
+    assert(messages(intercept[Exception](rdg[Loop](using Rdg.seeded(1L)))).contains("(Loop -> Loop)"))
+  }
+
+  test("a default or a field override for the recursive parameter is the way out") {
+    val categories = rdgList[Category](20)(using Rdg.seeded(3L))
+    assert(categories.forall(_.children == Nil))
+    val leaves: Generator[List[Tree]] = () => Nil
+    val config = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Tree], "children", leaves).build()
+    assert(rdgList[Tree](5)(using Rdg(config)).forall(_.children == Nil))
+  }
+
+  test("after a refusal the next call starts with nothing being built") {
+    intercept[Exception](rdg[Tree](using Rdg.seeded(1L)))
+    assertEquals(ScalaCaseClassAdapter.building.get, Nil)
+    assert(rdg[User](using Rdg.seeded(1L)).email.contains("@"))
+  }
+}

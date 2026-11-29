@@ -1,0 +1,58 @@
+/*
+ * Copyright (c) 2026 random-data-generator contributors
+ *
+ * Licensed under the MIT License. See LICENSE in the project root for license information.
+ */
+
+package io.github.frikit.rdg.scaladsl
+
+import io.github.frikit.rdg.generator.Generator
+
+import scala.jdk.CollectionConverters.*
+import scala.reflect.ClassTag
+
+// The definitions in this file compile to the class RdgSyntax$package: its name is binary API.
+
+/**
+ * A value of `A` from the given session, or from a new unseeded one when no `Rdg` is given.
+ *
+ * `A` is known only by its class, so `rdg[List[User]]` and `rdg[Option[User]]` fail: use [[rdgList]] for a list.
+ * Case classes are built through their constructor; the README lists what is supported. A scalar, a JDK class or an
+ * array as `A` fails with a pointer to core's generators, unless a type override for it is registered.
+ */
+def rdg[A](using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): A =
+  explained(runtimeClass(tag))(session.objectGenerator(runtimeClass(tag)).generate())
+
+/** `count` values of `A` from the session's generator for `A`, which then continues after them. */
+def rdgList[A](count: Int)(using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): List[A] =
+  explained(runtimeClass(tag))(session.objectGenerator(runtimeClass(tag)).generateList(count).asScala.toList)
+
+/** Core's failure for a root that it does not build, such as a `String`, explained with the way out. */
+private def explained[R](`type`: Class[?])(body: => R): R =
+  try body
+  catch {
+    case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
+        if ScalaLimits.isScalarRoot(`type`) =>
+      throw new IllegalArgumentException(ScalaLimits.scalarRoot(`type`), failure)
+  }
+
+/**
+ * The session's generator for `A`: the one that `rdg[A]` and `rdgList[A]` draw from with this session, so the three
+ * share one stream.
+ */
+def rdgGenerator[A](using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): Generator[A] =
+  session.objectGenerator(runtimeClass(tag))
+
+private def runtimeClass[A](tag: ClassTag[A]): Class[A] = tag.runtimeClass.asInstanceOf[Class[A]]
+
+extension [A](generator: Generator[A]) {
+
+  /** One value: `generator.generate()`. */
+  def sample: A = generator.generate()
+
+  /** The next `count` values as a `List`. */
+  def take(count: Int): List[A] = generator.generateList(count).asScala.toList
+
+  /** The generator's values as a lazy, infinite list; each element is generated when it is first read. */
+  def lazyList: LazyList[A] = LazyList.continually(generator.generate())
+}

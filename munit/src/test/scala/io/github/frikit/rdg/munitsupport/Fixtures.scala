@@ -1,0 +1,158 @@
+/*
+ * Copyright (c) 2026 random-data-generator contributors
+ *
+ * Licensed under the MIT License. See LICENSE in the project root for license information.
+ */
+
+package io.github.frikit.rdg.munitsupport
+
+import io.github.frikit.rdg.scaladsl.*
+import org.junit.runner.Description
+import org.junit.runner.notification.{Failure, RunListener, RunNotifier}
+
+import scala.collection.mutable.ListBuffer
+import scala.concurrent.Future
+import scala.util.Try
+
+final case class Customer(firstName: String, email: String)
+
+/** What the tests choose for a fixture: its replay settings, its environment and its pin. */
+final case class Options(
+    settings: Map[String, String] = Map.empty,
+    environment: Map[String, String] = Map.empty,
+    pin: Option[Long] = None
+)
+
+/** What a fixture run gave. */
+final case class Run(
+    reports: List[String],
+    values: List[Customer],
+    seeds: List[Long],
+    failures: List[String],
+    finished: Int
+)
+
+/** A suite run only through [[Fixture.run]]; the build leaves suites whose name ends in Fixture out of `test`. */
+abstract class Fixture(options: Options) extends munit.FunSuite with RdgSuite {
+
+  val reports = ListBuffer.empty[String]
+  val values = ListBuffer.empty[Customer]
+  val seeds = ListBuffer.empty[Long]
+
+  override protected def rdgSeed: Option[Long] = options.pin
+  override private[munitsupport] def rdgReport(report: String): Unit = reports += report
+  override private[munitsupport] def rdgSystemProperty(name: String): Option[String] =
+    options.settings.get(name).orElse(if (name == "user.dir") Some("/work") else None)
+  override private[munitsupport] def rdgEnvironment(name: String): Option[String] = options.environment.get(name)
+
+  protected def record(): Customer = {
+    seeds += rdgSession.config.getSeed.getAsLong
+    val customer = rdg[Customer]
+    values += customer
+    customer
+  }
+}
+
+object Fixture {
+
+  def run(suite: Fixture): Run = {
+    val failures = ListBuffer.empty[String]
+    var finished = 0
+    val notifier = new RunNotifier
+    notifier.addListener(new RunListener {
+      override def testFailure(failure: Failure): Unit = failures += failure.getMessage
+      override def testFinished(description: Description): Unit = finished += 1
+    })
+    new munit.MUnitRunner(suite.getClass, suite).run(notifier)
+    Run(suite.reports.toList, suite.values.toList, suite.seeds.toList, failures.toList, finished)
+  }
+}
+
+class FailingFixture(options: Options) extends Fixture(options) {
+  test("rejects a duplicate customer") {
+    val customer = record()
+    fail(s"simulated failure for $customer")
+  }
+  test("passes") {
+    record()
+  }
+}
+
+class QuotedNameFixture(options: Options) extends Fixture(options) {
+  test("rejects \"quoted\" names") {
+    record()
+    fail("simulated")
+  }
+}
+
+class TwoTestsFixture(options: Options) extends Fixture(options) {
+  val inlineSessions = ListBuffer.empty[Rdg]
+  test("first") {
+    inlineSessions += summon[Rdg]
+    assert(summon[Rdg] eq rdgSession)
+    record()
+  }
+  test("second") {
+    inlineSessions += summon[Rdg]
+    assert(summon[Rdg] eq rdgSession)
+    record()
+  }
+}
+
+/** A suite that writes the plain given that the trait's inline given avoids: it keeps the first test's session. */
+class PlainGivenFixture(options: Options) extends Fixture(options) {
+  given stale: Rdg = rdgSession
+  val sessions = ListBuffer.empty[(Rdg, Rdg)]
+  test("first") { sessions += (summon[Rdg] -> rdgSession) }
+  test("second") { sessions += (summon[Rdg] -> rdgSession) }
+}
+
+class OutsideFixture(options: Options) extends Fixture(options) {
+  val inBody: Try[Rdg] = Try(rdgSession)
+  var inBeforeAll: Try[Rdg] = null
+  override def beforeAll(): Unit = inBeforeAll = Try(rdgSession)
+  test("runs") { record() }
+}
+
+class SkippedFixture(options: Options) extends Fixture(options) {
+  test("skipped") {
+    record()
+    assume(false, "not on this machine")
+  }
+}
+
+class FutureFixture(options: Options) extends Fixture(options) {
+  test("fails later") {
+    record()
+    Future.failed(new IllegalStateException("simulated asynchronous failure"))
+  }
+  test("succeeds later") {
+    record()
+    Future.successful(())
+  }
+}
+
+/** A test transform before RdgSuite's that throws instead of returning a Future. */
+class ThrowingFixture(options: Options) extends Fixture(options) {
+  override def munitTestTransforms: List[TestTransform] =
+    new TestTransform("explode", test => test.withBody(() => throw new IllegalStateException("simulated"))) ::
+      super.munitTestTransforms
+  test("throws") {}
+}
+
+/** A suite with RdgSuite's own settings lookup, which reads this JVM's system properties and environment. */
+class RealFixture extends munit.FunSuite with RdgSuite {
+  val sessions = ListBuffer.empty[Rdg]
+  test("passes") { sessions += rdgSession; rdg[Customer] }
+}
+
+/** MUnit runs beforeEach and afterEach around the test body, so outside the test's session; a FunFixture runs inside. */
+class EachFixture(options: Options) extends Fixture(options) {
+  var inBeforeEach: Try[Rdg] = null
+  var inAfterEach: Try[Rdg] = null
+  var inFixtureSetup: Try[Rdg] = null
+  override def beforeEach(context: BeforeEach): Unit = inBeforeEach = Try(rdgSession)
+  override def afterEach(context: AfterEach): Unit = inAfterEach = Try(rdgSession)
+  private val withSession = FunFixture[Rdg](_ => { inFixtureSetup = Try(rdgSession); rdgSession }, _ => ())
+  withSession.test("runs") { session => assert(session eq rdgSession); record() }
+}

@@ -1,0 +1,137 @@
+# Architecture
+
+A map of the code for contributors who are about to change it. It names the types that matter and where they live,
+so you can find the closest existing example before you write anything. Paths are relative to the repository root.
+
+## Modules
+
+| sbt project | Artifact | Package | JPMS name |
+| --- | --- | --- | --- |
+| `scala` | `random-data-generator-scala_3` | `io.github.frikit.rdg.scaladsl` | `io.github.frikit.rdg.scala` |
+| `scalatest` | `random-data-generator-scalatest_3` | `io.github.frikit.rdg.scalatest` | `io.github.frikit.rdg.scalatest` |
+| `munit` | `random-data-generator-munit_3` | `io.github.frikit.rdg.munitsupport` | `io.github.frikit.rdg.munit` |
+
+The published modules are listed in `publishedModules` in `rdg.properties`, which the gate's coverage table and the
+documentation checks read. Adding a published module needs the owner's approval.
+
+The packages are not named after the modules on purpose: a package `io.github.frikit.rdg.scala` would shadow the root
+`scala` package wherever `io.github.frikit.rdg` is opened (`import io.github.frikit.rdg.*`), and
+`io.github.frikit.rdg.munit` would shadow the root `munit` package the same way. ScalaTest's root package is `org`,
+so `scalatest` is safe. No module has a `module-info`; `build.sbt` sets each jar's `Automatic-Module-Name`.
+
+## How the modules are compiled
+
+`build.sbt` gives all three modules the same settings (`moduleSettings`):
+
+- **Scala 3.3 LTS** (`ThisBuild / scalaVersion`), the line that every newer Scala 3 compiler reads.
+- **Java 17.** `scalacOptions` has `-release 17` and `javacOptions` `--release 17`, read from `javaMinimumVersion`
+  in `rdg.properties`, so a build on Java 21 or 25 cannot link a newer JDK API. `-Werror` turns warnings into errors.
+- **The license header** of `LICENSE_HEADER` (sbt-header), scalafmt (`.scalafmt.conf`), the scoverage floors, and
+  MiMa against `apiBaselineVersion` (no comparison while it is empty).
+
+sbt takes dependencies from Maven Central and from `.rdg-local-repo/` only (`ThisBuild / externalResolvers`), and
+`project/RdgBuild.scala` refuses at load a core that `scripts/install_core.sh` did not build; see
+[dependency reproducibility](dependency-reproducibility.md).
+
+## How the modules use core
+
+The `scala` module depends on `random-data-generator-core` at `coreVersion`, and the other two on the `scala` module,
+so users receive core with any of them. They call only the packages that core exports, never
+`io.github.frikit.rdg.internal`. What a module needs from core that core does not offer is a change to core first.
+
+Core has no Scala dependency. What object generation needs to know about Scala classes, it gets through its
+`ObjectConstructionAdapter` service interface, which the `scala` module implements.
+
+## scala
+
+`scala/src/main/scala/io/github/frikit/rdg/scaladsl/`:
+
+- **`Rdg.scala`**: the session. `Rdg` holds a `GeneratorConfig` and a `HashMap` from class to `ObjectGenerator`,
+  created on first use, so every call with one session continues the stream of its class. Its companion builds it:
+  `Rdg(config)`, `Rdg.seeded(Long)`, `Rdg.seeded(String)` (core's text seed) and `Rdg.unseeded()`
+  (`GeneratorConfig.defaults()`). `objectGenerator` first asks `ScalaLimits.rootProblem` whether the class is one that
+  a `ClassTag` cannot describe (a Scala collection, `Option`, `Either`, a tuple).
+- **`RdgSyntax.scala`**: the top-level `rdg[A]`, `rdgList[A](n)` and `rdgGenerator[A]`, each
+  `(using session: Rdg = Rdg.unseeded())(using ClassTag[A])`, and the extension methods `sample`, `take(n)` and
+  `lazyList` on core's `Generator`. They compile to the class `RdgSyntax$package`, so the file name is binary API.
+  None is `inline`, so MiMa sees them. `rdg` and `rdgList` turn core's failure for a root that core does not build (a
+  primitive, an array, a `java.*` or `javax.*` class) into a message that points to core's generators; with a type
+  override for such a class, core uses the override and nothing fails.
+- **`ScalaCaseClassAdapter.scala`**: the `ObjectConstructionAdapter` that core finds through `ServiceLoader`,
+  registered in
+  `scala/src/main/resources/META-INF/services/io.github.frikit.rdg.generator.object.ObjectConstructionAdapter`. It is
+  `private[scaladsl]` for Scala callers and public on the JVM, so `ServiceLoader` can create it. Being a service, it
+  serves all object generation on the classpath, not only `rdg[A]`.
+  - **`supports`** claims a concrete `scala.Product` outside the `scala.` packages, so not `Some`, `::` or the tuples.
+    The Kotlin adapter claims only classes with Kotlin metadata, so both can share a classpath.
+  - **`construct`** returns a case object's `MODULE$`. Otherwise it fails for a Scala 3 enum case, a class with more
+    than one constructor, a constructor without parameter names (`Parameter.isNamePresent`) or one that takes
+    `$outer`; names each `lazy val` holder field of the class and its superclasses (a name with `$lzy`, such as
+    `name$lzy1`, or with `bitmap$`, such as the `namebitmap$1` of a `@threadUnsafe lazy val`) to
+    `context.isExcluded`, so core does not fill it after construction; and resolves each parameter by
+    `Parameter.getName`, never by field order, in order, because the default getter of a later parameter list takes
+    the earlier arguments. An excluded parameter takes its default, else `None` for an `Option`, else fails. A
+    parameter for which `context.hasExplicitOverride(name, rawType)` is true, as in the Kotlin adapter, is generated
+    with its Scala type, and the override's value must be an instance of it. A parameter with a default
+    (`$lessinit$greater$default$N`, a static method of the class) keeps it, unless an override targets the Java type
+    it is generated as. Any other parameter goes through `ScalaTypes.mapping` and `context.generate`.
+  - **The annotated element** is the `Parameter`, which core reads with the field of its name for constraints and
+    `@Randomizer`; but when only that field carries a generation annotation (`jakarta.validation.*` or core's
+    `io.github.frikit.rdg.generator.object.*`), the field, because core reads `@Fake` on the element only. So
+    `@Fake("email")` on the parameter and `@(Fake @field)("email")` both work, as the Kotlin adapter chooses.
+  - **`ScalaTypes`** maps `Option` to `java.util.Optional`, `List`, `Seq` and `Vector` to `java.util.List`, `Set` to
+    `java.util.Set`, `Map` to `java.util.Map`, `BigDecimal` and `BigInt` to the Java numbers, and converts core's
+    value back; a type argument recorded as `Object` (a primitive or `Any`), a type variable, a tuple, an `Either`, an
+    Scala 3 enum that is not a JVM enum, an unmapped Scala collection and a generic case class fail.
+    `JavaParameterizedType` is the `ParameterizedType` it builds, equal to the JDK's reflected type of the same
+    structure.
+  - **Recursion.** `ScalaCaseClassAdapter.building` holds, per thread, the case classes the adapter is constructing
+    (core builds nested values on the caller's thread). Before core is asked for a parameter, `ScalaTypes.classesIn`
+    lists every class its type names; if one is being built, the parameter fails with `ScalaLimits.recursive`, which
+    names the class, the parameter, the path and the cycle. An exclusion, an override or a kept default comes first,
+    so they are the way out. Core would otherwise break the cycle with an instance it has already built or with
+    null, which gave towers of a dozen shared instances.
+  - **Nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, and the
+    message names `objectMaxDepth` (core gives null past it for a case class nested that deep) and
+    `objectNullProbability`; a null `Optional` is `None`. A constructor that throws is reported with the class.
+- **`ScalaLimits.scala`**: every limit's message, each naming the parameter, the limit and the way out.
+- **`RdgTestSeeds.scala`**: `private[rdg]`, shared by the two test integrations: the seed precedence (`resolve`), the
+  failure report, the quoting of a test name, and the Mill test module that runs the JVM.
+
+## scalatest
+
+`scalatest/src/main/scala/io/github/frikit/rdg/scalatest/RdgSuite.scala`: `trait RdgSuite extends TestSuiteMixin`
+with the self-type `TestSuite`, so only synchronous suites can mix it in. `withFixture(NoArgTest)` resolves the seed
+(config map entry, system property, environment variable, then `rdgSeed`, then random), runs the test with
+`Rdg.seeded(seed)` in a `DynamicVariable`, and reports a `Failed` outcome, or an exception that a fixture below it
+throws, on `System.err`. `rdgSession` reads the running test's session and fails outside a test;
+`protected inline given rdgGivenSession: Rdg = rdgSession` makes it the given `Rdg` of the suite, read anew at every
+use. The `private[scalatest]` members `rdgReport`, `rdgSystemProperty` and `rdgEnvironment` are seams for the tests.
+
+## munit
+
+`munit/src/main/scala/io/github/frikit/rdg/munitsupport/RdgSuite.scala`: `trait RdgSuite extends munit.FunSuite`. It
+appends a `TestTransform` to `munitTestTransforms` that resolves the seed (system property, environment variable,
+`rdgSeed`, random), runs the test body with the session in a `DynamicVariable`, and reports a failed test, a failed
+`Future` included, but not one that an assumption skips. MUnit runs a synchronous body on the calling thread (its
+execution context is parasitic), so the session is visible there. Its `inline given` and seams are those of the
+ScalaTest trait.
+
+## Things that surprise newcomers
+
+- Core alone already builds a plain case class through its constructor, because Scala 3 writes parameter names; the
+  adapter exists for `Option`, the Scala collections and numbers, case objects, `lazy val`s, defaults and the limits.
+- `rdg[A]` without a given `Rdg` is unseeded: every call gives other values.
+- Two sessions with one seed give the same values; one session called twice gives two values. A plain `given Rdg =
+  ...` in a class is evaluated once, which is why the test integrations use an `inline given`.
+- `Option[Int]` is `Option<Object>` in the class file, so the adapter cannot know what to generate.
+- The content of an `Option` is generated under the name `value`, so it has no name semantics.
+- Core fills a `var` of the body that still holds `0`, `false` or `null` after construction, as it does for any
+  settable field; that is why each `lazy val` holder and bitmap must be named to the context.
+- `objectMaxDepth` does not stop a case class that contains itself: core breaks that cycle with an instance it has
+  already built or with null, whatever the depth. Built that way, a `Tree` with `List[Tree]` children had up to 54
+  million nodes as a tree from about a dozen instances, and an `Option` chain was always two links long, which is
+  why the adapter refuses recursion (`RecursionTest`). `objectMaxDepth` does stop a case class nested deeper than it
+  without recursion, with null.
+- The replay command's MUnit selector is `"*.<test>"`: MUnit globs over `<suite>.<test>`, and `testOnly` has already
+  selected the suite.
