@@ -64,6 +64,16 @@ private[scaladsl] object ScalaLimits {
     s"Cannot generate ${parameter(owner, name)}: its type ${declared.getTypeName} is a Scala 3 enum, and enums are " +
       s"not supported in this version; $overrideHint."
 
+  /** A Scala 3 enum itself, which compiles to an abstract class; one that extends `java.lang.Enum` is a JVM enum. */
+  def isEnumRoot(`type`: Class[?]): Boolean =
+    classOf[scala.reflect.Enum].isAssignableFrom(`type`) && !`type`.isEnum &&
+      java.lang.reflect.Modifier.isAbstract(`type`.getModifiers)
+
+  def enumRoot(`type`: Class[?]): String =
+    s"rdg[A] cannot generate ${`type`.getName}: it is a Scala 3 enum, and enums are not supported in this version. " +
+      "Register a type override that picks a case, GeneratorConfig.builder().objectOverride(classOf[" +
+      s"${`type`.getSimpleName}], generator), or extend java.lang.Enum, which core generates as a JVM enum."
+
   def enumCase(owner: Class[?]): String =
     s"Cannot generate ${owner.getName}: it is a case of a Scala 3 enum, and enums are not supported in this version. " +
       "Use a case class, or register a type override for it (GeneratorConfig.builder().objectOverride(type, generator))."

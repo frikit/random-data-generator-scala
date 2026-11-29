@@ -40,6 +40,13 @@ class AdapterLimitsTest extends munit.FunSuite {
     assertMentions(failure(rdg[Shape.Circle]), "is a case of a Scala 3 enum")
   }
 
+  test("a Scala 3 enum as the root names the limit, and a type override for it is the way out") {
+    assertMentions(failure(rdg[Shape]), "Scala 3 enum", "objectOverride(classOf[Shape]")
+    val square: io.github.frikit.rdg.generator.Generator[Shape] = () => Shape.Square
+    val config = io.github.frikit.rdg.generator.GeneratorConfig.builder().objectOverride(classOf[Shape], square).build()
+    assertEquals(rdg[Shape](using Rdg(config)), Shape.Square)
+  }
+
   test("a collection that is not mapped names the mapped ones") {
     assertMentions(failure(rdg[Mutable]), "parameter 'values'", "List, Vector, Seq, Set and Map")
   }
