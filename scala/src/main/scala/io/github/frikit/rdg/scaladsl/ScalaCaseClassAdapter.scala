@@ -43,10 +43,11 @@ import scala.jdk.CollectionConverters.*
  *     `BigInt` as the Java numbers, and converted back.
  *
  * The holder fields of `lazy val`s, in the class and its superclasses, are named to the context, so core does not
- * fill them. A parameter whose type contains a case class that is being built, directly, in an `Option` or in a
- * collection, fails before core is asked: core breaks such a cycle with an instance it has already built or with
- * null, which gives values of shared instances without end. A null for a parameter that is not an `Option` fails. The
- * shapes of [[ScalaLimits]] fail with a message that names the limit.
+ * fill them. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
+ * or an array, fails before core is asked: core breaks such a cycle with an instance it has already built or with
+ * null, which gives values of shared instances without end. A cycle through a class that core builds itself, such as
+ * a Java bean, core cuts with null, which fails as a null parameter. A null for a parameter that is not an `Option`
+ * fails. The shapes of [[ScalaLimits]] fail with a message that names the limit.
  */
 private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAdapter {
 
@@ -58,9 +59,13 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
     val owner = context.getType
     singleton(owner).getOrElse {
       val building = ScalaCaseClassAdapter.building
-      building.set(owner :: building.get)
+      val outer = building.get
+      // A root value (depth 0) is a generation of its own, such as one that an override runs while another value is
+      // being built, so it starts with nothing being built.
+      val enclosing = if (context.getDepth == 0) Nil else outer
+      building.set(owner :: enclosing)
       try build(context, owner)
-      finally building.set(building.get.tail)
+      finally building.set(outer)
     }
   }
 
@@ -215,6 +220,18 @@ private[scaladsl] object ScalaCaseClassAdapter {
   /** The case classes this thread is building, innermost first: core builds nested values on the caller's thread. */
   private[scaladsl] val building: ThreadLocal[List[Class[?]]] = ThreadLocal.withInitial(() => Nil)
 
+  /**
+   * Runs a generation of its own, as `rdg` and the `Generator` syntax start one: nothing is being built inside it, so
+   * an override that generates a value while another one is being built is not refused for the outer value's case
+   * classes, whatever class its root is. The outer list is restored after it.
+   */
+  private[scaladsl] def rootGeneration[R](body: => R): R = {
+    val outer = building.get
+    building.set(Nil)
+    try body
+    finally building.set(outer)
+  }
+
   /** The widening primitive conversions that reflection applies to a constructor argument (JLS 5.1.2). */
   private[scaladsl] val widenings: Map[Class[?], Set[Class[?]]] = {
     import java.lang.{Byte as B, Character as C, Double as D, Float as F, Integer as I, Long as L, Short as S}
@@ -271,6 +288,7 @@ private[scaladsl] object ScalaTypes {
 
   /** Every class that `declared` names: itself, its type arguments, bounds and array components, at any depth. */
   def classesIn(declared: Type): List[Class[?]] = declared match {
+    case array: Class[?] if array.isArray => array :: classesIn(array.getComponentType)
     case plain: Class[?] => List(plain)
     case parameterized: ParameterizedType =>
       classesIn(parameterized.getRawType) ++ parameterized.getActualTypeArguments.toList.flatMap(classesIn)

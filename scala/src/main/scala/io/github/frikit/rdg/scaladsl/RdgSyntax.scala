@@ -29,7 +29,7 @@ def rdgList[A](count: Int)(using session: Rdg = Rdg.unseeded())(using tag: Class
 
 /** Core's failure for a root that it does not build, such as a `String`, explained with the way out. */
 private def explained[R](`type`: Class[?])(body: => R): R =
-  try body
+  try ScalaCaseClassAdapter.rootGeneration(body)
   catch {
     case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
         if ScalaLimits.isScalarRoot(`type`) =>
@@ -48,11 +48,11 @@ private def runtimeClass[A](tag: ClassTag[A]): Class[A] = tag.runtimeClass.asIns
 extension [A](generator: Generator[A]) {
 
   /** One value: `generator.generate()`. */
-  def sample: A = generator.generate()
+  def sample: A = ScalaCaseClassAdapter.rootGeneration(generator.generate())
 
   /** The next `count` values as a `List`. */
-  def take(count: Int): List[A] = generator.generateList(count).asScala.toList
+  def take(count: Int): List[A] = ScalaCaseClassAdapter.rootGeneration(generator.generateList(count).asScala.toList)
 
   /** The generator's values as a lazy, infinite list; each element is generated when it is first read. */
-  def lazyList: LazyList[A] = LazyList.continually(generator.generate())
+  def lazyList: LazyList[A] = LazyList.continually(ScalaCaseClassAdapter.rootGeneration(generator.generate()))
 }

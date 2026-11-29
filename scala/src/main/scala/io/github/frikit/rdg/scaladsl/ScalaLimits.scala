@@ -83,25 +83,30 @@ private[scaladsl] object ScalaLimits {
     s"Excluded ${parameter(owner, name)} has no default value and is not an Option, so it still needs a value. " +
       "Remove the exclusion, or give the parameter a default."
 
+  private val nullCauses = "Core gives null for a nested object past objectMaxDepth (5 levels by default), for " +
+    "objectNullProbability above 0, where an override gives null, and to cut a cycle through a class that is not a " +
+    "case class, such as a Java bean that holds the case class being built."
+
   def nullValue(owner: Class[?], name: String): String =
     s"The ${parameter(owner, name)} resolved to null, which only an Option takes (as None): this module passes no " +
-      "null to a case class. Core gives null for a nested object past objectMaxDepth (5 levels by default), for " +
-      "objectNullProbability above 0, and where an override gives null. Raise objectMaxDepth for case classes " +
-      "nested deeper, lower objectNullProbability, or declare the parameter as an Option."
+      s"null to a case class. $nullCauses Raise objectMaxDepth for case classes nested deeper, lower " +
+      "objectNullProbability, break such a cycle with a default or a field override, or declare the parameter as an " +
+      "Option."
 
   def nullElement(owner: Class[?], name: String): String =
     s"An element of ${parameter(owner, name)} resolved to null, which a Scala collection of this module never " +
-      "holds. Core gives null for a nested object past objectMaxDepth (5 levels by default), for " +
-      "objectNullProbability above 0, and where an override gives null. Raise objectMaxDepth, lower " +
-      "objectNullProbability, or use a collection of Options."
+      s"holds. $nullCauses Raise objectMaxDepth, lower objectNullProbability, break such a cycle with a default or a " +
+      "field override, or use a collection of Options."
+
+  private val recursionLimit = "Recursive case classes, directly or through an Option, a collection or an array, " +
+    "are not supported in this version: core would break the cycle with an instance it has already built or with " +
+    "null, which gives values that share instances without end."
 
   def recursive(owner: Class[?], name: String, declared: Type, cycle: List[Class[?]], path: String): String =
     s"Cannot generate ${parameter(owner, name)} (at $path.$name): its type ${declared.getTypeName} contains " +
       s"${cycle.head.getName}, which is being built, so the case class contains itself " +
-      s"(${cycle.map(_.getSimpleName).mkString(" -> ")}). Recursive case classes, directly, through an Option or " +
-      "through a collection, are not supported in this version: core would break the cycle with an instance it has " +
-      "already built or with null, which gives values that share instances without end. Give the parameter a " +
-      "default, such as Nil or None, which is kept, or a field override that returns a value of its declared type, " +
+      s"(${cycle.map(_.getSimpleName).mkString(" -> ")}). $recursionLimit Give the parameter a default, such as Nil " +
+      "or None, which is kept, or a field override that returns a value of its declared type, " +
       "GeneratorConfig.builder().objectOverride(classOf[Owner], \"name\", generator)."
 
   def noNames(owner: Class[?]): String =

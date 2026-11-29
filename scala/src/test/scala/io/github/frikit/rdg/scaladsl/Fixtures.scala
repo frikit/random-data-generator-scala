@@ -66,6 +66,19 @@ final case class Loop(label: String, next: Loop)
 final case class Department(name: String, staff: List[Employee])
 final case class Employee(name: String, department: Option[Department])
 final case class Category(name: String, children: List[Category] = Nil)
+final case class Grid(label: String, cells: Array[Grid])
+final case class Shelf(label: String, rows: Option[Array[Shelf]])
+final case class Resident(name: String, home: Address)
+final class HomeBean {
+  var home: Address = null
+}
+final class ResidentBean {
+  var resident: Resident = null
+}
+final case class Keeper(name: String, bean: KeeperBean)
+final class KeeperBean {
+  var keepers: java.util.List[Keeper] = null
+}
 
 final case class N7(v: String)
 final case class N6(n: N7)

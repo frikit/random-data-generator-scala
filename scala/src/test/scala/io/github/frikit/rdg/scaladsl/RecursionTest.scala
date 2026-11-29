@@ -79,9 +79,53 @@ class RecursionTest extends munit.FunSuite {
   }
 
   test("a case class that contains itself through an Option, or directly, fails the same way") {
-    // Through an Option, core cut the cycle at the second link for every seed: the chain was always 2 links long.
+    // Through an Option, core cut the cycle of rdg[Chain] at the second link for every seed.
     assertEquals(survey(seed => rdg[Chain](using Rdg.seeded(seed)))(_.next), 300)
     assert(messages(intercept[Exception](rdg[Loop](using Rdg.seeded(1L)))).contains("(Loop -> Loop)"))
+  }
+
+  test("a case class that contains itself through an array fails the same way") {
+    // Core built these as towers of up to 47 million nodes from at most 11 instances, with a null cell.
+    assertEquals(survey(seed => rdg[Grid](using Rdg.seeded(seed)))(_.cells.toList.filter(_ != null)), 300)
+    assertEquals(survey(seed => rdg[Shelf](using Rdg.seeded(seed)))(_.rows.toList.flatten.filter(_ != null)), 300)
+    val grid = messages(intercept[Exception](rdg[Grid](using Rdg.seeded(1L))))
+    assert(grid.contains("parameter 'cells' of io.github.frikit.rdg.scaladsl.Grid"), grid)
+    assert(grid.contains("(Grid -> Grid)"), grid)
+  }
+
+  test("a case class that contains itself through a class that is not a case class fails with a null that names it") {
+    // Core cuts the cycle at the bean with null, so the null message names such a cycle as one of its causes.
+    val keeper = messages(intercept[Exception](rdg[Keeper](using Rdg.seeded(1L))))
+    assert(keeper.contains("parameter 'bean' of io.github.frikit.rdg.scaladsl.Keeper resolved to null"), keeper)
+    assert(keeper.contains("to cut a cycle through a class that is not a case class"), keeper)
+  }
+
+  test("a field override that generates a bean holding a case class that is being built is not refused") {
+    // The override's rdg is a generation of its own, also when its root is a class that core builds itself.
+    val other = Rdg.seeded(7L)
+    val fromBean: Generator[String] = () => rdg[HomeBean](using other).home.city
+    val homes = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Address], "city", fromBean).build()
+    assert(rdgList[Address](3)(using Rdg(homes)).forall(_.city.nonEmpty))
+    // There Resident.home names Address, which the outer value is building: the parameter check must not see it, through
+    // each way the module starts a generation, and through core's ObjectGenerator for a case class root (depth 0).
+    val residentConfig = GeneratorConfig.builder().seed(7L).build()
+    val inner: List[(String, () => String)] = List(
+      "rdg" -> (() => rdg[ResidentBean](using other).resident.name),
+      "rdgList" -> (() => rdgList[ResidentBean](2)(using other).head.resident.name),
+      "sample" -> (() => rdgGenerator[ResidentBean](using other).sample.resident.name),
+      "take" -> (() => rdgGenerator[ResidentBean](using other).take(2).head.resident.name),
+      "lazyList" -> (() => rdgGenerator[ResidentBean](using other).lazyList.head.resident.name),
+      "ObjectGenerator" ->
+        (() =>
+          new io.github.frikit.rdg.generator.`object`.ObjectGenerator(classOf[Resident], residentConfig).generate().name
+        )
+    )
+    inner.foreach { case (way, name) =>
+      val fromResident: Generator[String] = () => name()
+      val residents = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Address], "city", fromResident).build()
+      assert(Try(rdg[Address](using Rdg(residents))).map(_.city.nonEmpty) == Success(true), way)
+    }
+    assertEquals(ScalaCaseClassAdapter.building.get, Nil)
   }
 
   test("a default or a field override for the recursive parameter is the way out") {
@@ -90,6 +134,21 @@ class RecursionTest extends munit.FunSuite {
     val leaves: Generator[List[Tree]] = () => Nil
     val config = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Tree], "children", leaves).build()
     assert(rdgList[Tree](5)(using Rdg(config)).forall(_.children == Nil))
+  }
+
+  test("a field override that generates the same case class with another session is not refused") {
+    // The override runs while the outer Tree is being built; its rdgList is a generation of its own.
+    val noChildren: Generator[List[Tree]] = () => Nil
+    val leafConfig = GeneratorConfig.builder().seed(5L).objectOverride(classOf[Tree], "children", noChildren).build()
+    val leaves: Generator[List[Tree]] = () => rdgList[Tree](2)(using Rdg(leafConfig))
+    val config = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Tree], "children", leaves).build()
+    val trees = rdgList[Tree](3)(using Rdg(config))
+    assert(trees.forall(tree => tree.children.size == 2 && tree.children.forall(_.children == Nil)), trees)
+    // The same for a case class whose parameter names the class that the outer generation is building.
+    val forests: Generator[List[Tree]] = () => rdg[Forest](using Rdg(leafConfig)).trees.toList
+    val nested = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Tree], "children", forests).build()
+    assert(rdg[Tree](using Rdg(nested)).children.forall(_.children == Nil))
+    assertEquals(ScalaCaseClassAdapter.building.get, Nil)
   }
 
   test("after a refusal the next call starts with nothing being built") {
