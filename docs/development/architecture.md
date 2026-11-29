@@ -133,7 +133,8 @@ ScalaTest trait.
   million nodes as a tree from about a dozen instances, and `rdg[Chain]` always gave an `Option` chain of two links,
   which is why the adapter refuses recursion (`RecursionTest`). It refuses a parameter whose type names a case class
   that is being built, at any depth of type arguments and array components; and, for a cycle through a class that
-  core builds itself, such as a Java bean, a case class that core asks for again while it is being built.
-  `objectMaxDepth` does stop a case class nested deeper than it without recursion, with null.
+  core builds itself, such as a Java bean, a case class that core asks for again while it is being built. The case
+  classes being built are kept per thread and per root value (core's depth 0), so a field override that calls `rdg`
+  starts a generation of its own, which the outer one does not refuse. `objectMaxDepth` does stop a case class nested deeper than it without recursion, with null.
 - The replay command's MUnit selector is `"*.<test>"`: MUnit globs over `<suite>.<test>`, and `testOnly` has already
   selected the suite.

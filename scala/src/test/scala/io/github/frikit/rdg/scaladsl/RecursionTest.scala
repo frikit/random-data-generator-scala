@@ -110,6 +110,21 @@ class RecursionTest extends munit.FunSuite {
     assert(rdgList[Tree](5)(using Rdg(config)).forall(_.children == Nil))
   }
 
+  test("a field override that generates the same case class with another session is not refused") {
+    // The override runs while the outer Tree is being built; its rdgList is a generation of its own.
+    val noChildren: Generator[List[Tree]] = () => Nil
+    val leafConfig = GeneratorConfig.builder().seed(5L).objectOverride(classOf[Tree], "children", noChildren).build()
+    val leaves: Generator[List[Tree]] = () => rdgList[Tree](2)(using Rdg(leafConfig))
+    val config = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Tree], "children", leaves).build()
+    val trees = rdgList[Tree](3)(using Rdg(config))
+    assert(trees.forall(tree => tree.children.size == 2 && tree.children.forall(_.children == Nil)), trees)
+    // The same for a case class whose parameter names the class that the outer generation is building.
+    val forests: Generator[List[Tree]] = () => rdg[Forest](using Rdg(leafConfig)).trees.toList
+    val nested = GeneratorConfig.builder().seed(3L).objectOverride(classOf[Tree], "children", forests).build()
+    assert(rdg[Tree](using Rdg(nested)).children.forall(_.children == Nil))
+    assertEquals(ScalaCaseClassAdapter.building.get, Nil)
+  }
+
   test("after a refusal the next call starts with nothing being built") {
     intercept[Exception](rdg[Tree](using Rdg.seeded(1L)))
     assertEquals(ScalaCaseClassAdapter.building.get, Nil)

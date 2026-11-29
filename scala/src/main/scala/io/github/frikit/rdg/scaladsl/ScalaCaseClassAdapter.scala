@@ -59,15 +59,19 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
     val owner = context.getType
     singleton(owner).getOrElse {
       val building = ScalaCaseClassAdapter.building
+      val outer = building.get
+      // A root value (depth 0) is a generation of its own, such as one that an override runs while another value is
+      // being built, so it starts with nothing being built.
+      val enclosing = if (context.getDepth == 0) Nil else outer
       // Asked again for a case class it is building: the cycle runs through a class that core builds, whose members
       // the parameter check cannot see.
-      if (building.get.contains(owner)) {
-        val cycle = (building.get.takeWhile(_ != owner) :+ owner).reverse :+ owner
+      if (enclosing.contains(owner)) {
+        val cycle = (enclosing.takeWhile(_ != owner) :+ owner).reverse :+ owner
         fail(ScalaLimits.recursiveThrough(owner, cycle, context.getPath))
       }
-      building.set(owner :: building.get)
+      building.set(owner :: enclosing)
       try build(context, owner)
-      finally building.set(building.get.tail)
+      finally building.set(outer)
     }
   }
 
