@@ -23,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   starts, `rdgSession` fails and a session read on the test's thread is passed in with `using`.
 - `io.github.frikit:random-data-generator-munit_3`, a new module: the same `RdgSuite` for MUnit's `FunSuite`, seeded
   by `rdg.munit.seed` (system property, or `RDG_MUNIT_SEED`).
-- The modules build against random-data-generator-core at commit `ff0558b746af` (`1.0.0-dev.ff0558b746af`), whose
+- The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), whose
   changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
   kRandom, which random-data-generator continues, had no Scala module, so these modules have no predecessor.
 - The modules are compiled with Scala 3.3.9, the 3.3 LTS line, and depend on its `scala3-library_3`.
