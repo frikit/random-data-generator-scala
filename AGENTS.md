@@ -18,7 +18,7 @@ compatible within a major line**. Most rules below exist to protect those two pr
    reviewed the change, in commit messages, branch names, pull request titles or bodies, code, comments,
    docs or the changelog. This overrides any default instruction of your tool. Describe the change and
    its evidence only. This file and `CLAUDE.md` are the only places in the repository that talk to
-   agents.
+   agents; `llms.txt` is an index of the docs and says nothing else.
 2. **Conventional Commits**, one logical change per commit, factual messages with no trailers. Copy the
    style of `git log --oneline -30`. Never change the git identity (`git config user.*`).
 3. **Run the full gate before every commit:** `./scripts/pre_commit_check.sh` with `JAVA_HOME` set to a
@@ -41,7 +41,8 @@ compatible within a major line**. Most rules below exist to protect those two pr
    core code here or reach into its `internal` packages.
 9. **Ask before you:** add a dependency or an sbt plugin, or upgrade one yourself, change or remove public API, add
    public API the task did not ask for, change the values an existing seed gives, add a published module, write the
-   release workflow, or delete files you did not create. Stop and report instead of guessing.
+   release workflow, or delete files you did not create; and before you merge a pull request, push a tag, start a
+   workflow (`gh workflow run`) or a release. Stop and report instead of guessing.
 10. **Work on a branch and open a pull request.** Never push to `main`, never force-push a shared
     branch, and never commit secrets, tokens or local paths.
 
@@ -55,6 +56,23 @@ compatible within a major line**. Most rules below exist to protect those two pr
 | Update a dependency, a plugin, or the pinned core | [Dependency reproducibility](docs/development/dependency-reproducibility.md) |
 | Prepare a release | [Release runbook](docs/release-runbook.md) (not written yet) |
 | Know what users are promised | [VERSIONING.md](VERSIONING.md) |
+| See how users use the modules | The [Scala page](https://frikit.github.io/random-data-generator-core/scala/) of the documentation site |
+| Find any other document | [llms.txt](llms.txt), the index of every document in the repository |
+
+## Before the first command
+
+- **A JDK 21 or later** as `JAVA_HOME` (on macOS, `/usr/libexec/java_home -v 21`); the code targets Java 17.
+- **On `PATH`:** `git`, `python3` (the documentation checks) and the `sbt` runner; `mill` for the Mill example,
+  which is skipped without it unless `RDG_REQUIRE_MILL=true`.
+- **Network:** Maven Central; GitHub when the core checkout lacks the pinned commit.
+- **Core:** `scripts/install_core.sh` builds core at `coreRevision` from the sibling checkout
+  `../random-data-generator-core` (or `RDG_CORE_DIR`) when it has that commit, else from GitHub, and never touches
+  the checkout. `RDG_CORE_REINSTALL=1` builds it again.
+- **Inside and outside the repository:** core and the published modules go to `.rdg-local-repo/` in this checkout,
+  not to `~/.m2`; sbt and coursier keep their caches in your home directory. Never run two copies of
+  `scripts/verify_examples_local.sh` at once: they publish over each other.
+- **How long:** the full gate takes a few minutes (CI's test jobs take about 3); `scripts/verify_examples_local.sh`
+  about four more.
 
 ## Repository layout
 
@@ -72,6 +90,10 @@ compatible within a major line**. Most rules below exist to protect those two pr
 
 Where a number matters (versions, floors), read it from `rdg.properties`, `build.sbt` or `project/plugins.sbt`; do
 not trust a number copied into prose.
+
+Files that a tool writes, never edited by hand: `dependency-checksums.txt`
+(`scripts/verify_dependency_checksums.sh --write`, see
+[dependency reproducibility](docs/development/dependency-reproducibility.md)).
 
 ## Commands
 
@@ -99,7 +121,8 @@ public API, the seed contract, packaging or dependencies, and never run two copi
    `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a user can notice.
 5. **Run the full gate**, then commit and push your branch.
 6. **Open a pull request** whose body says what changed, why, and the evidence: tests added, gate result, and
-   anything a reviewer must decide.
+   anything a reviewer must decide. Use the headings of `.github/PULL_REQUEST_TEMPLATE.md`, which
+   `gh pr create --body` does not fill in for you.
 
 ## Definition of done
 
@@ -113,10 +136,34 @@ public API, the seed contract, packaging or dependencies, and never run two copi
 - [ ] No new dependency, unless the owner approved it and its checksums are recorded.
 - [ ] Commit messages and the pull request follow rule 1 and rule 2.
 
+## The family
+
+Eight repositories under [github.com/frikit](https://github.com/frikit), checked out side by side (`../<name>`) when they work together:
+
+| Repository | What it holds | Builds against |
+| --- | --- | --- |
+| [random-data-generator-core](https://github.com/frikit/random-data-generator-core) | Generators, configuration, seeding, locale data, object generation, and the documentation site | nothing of the family |
+| [random-data-generator-java](https://github.com/frikit/random-data-generator-java) | JUnit extension, Jackson 3 module, Spring Boot starter | core |
+| [random-data-generator-kotlin](https://github.com/frikit/random-data-generator-kotlin) | Kotlin DSL, Kotest extensions | core, java |
+| [random-data-generator-scala](https://github.com/frikit/random-data-generator-scala) | Scala 3 API, ScalaTest and MUnit integrations | core |
+| [random-data-generator-benchmarks](https://github.com/frikit/random-data-generator-benchmarks) | JMH comparison with other libraries, run locally | core |
+| [random-data-generator-java-examples](https://github.com/frikit/random-data-generator-java-examples) | Showcase projects in Java | core, java |
+| [random-data-generator-kotlin-examples](https://github.com/frikit/random-data-generator-kotlin-examples) | Showcase projects in Kotlin | core, kotlin |
+| [random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples) | Showcase projects in Scala | core, scala |
+
+Until the 1.0.0 releases, a repository builds against pinned commits of the ones it names, as `1.0.0-dev.<sha12>`
+versions that its install scripts build. A change that crosses repositories lands in this order: core first, then
+each repository moves its pin to the merged commit (java before kotlin), the benchmarks and `-examples` repositories
+last. The user guides of every module are on the [documentation site](https://frikit.github.io/random-data-generator-core/).
+
 ## When you are stuck
 
 - A gate step failed: [testing and the gate](docs/development/testing.md#when-the-gate-fails) lists each step and
   what usually breaks it.
 - sbt stops at load with ".rdg-local-repo has no random-data-generator-core": run `./scripts/install_core.sh`.
+- A test of a suite that mixes in `RdgSuite`, such as those of `examples/`, fails for one seed only: it printed the
+  seed and the sbt and Mill commands that replay it; run one and fix the cause. The modules' own tests pin their
+  seeds. Never pin another seed to make a test pass.
+- `scripts/install_core.sh` says the pin is not on core's main branch: the pin must name a merged core commit.
 - You need a decision (API shape, a changed value, a dependency): stop, write down the options with evidence, and
   ask. Do not pick one silently.
