@@ -9,7 +9,6 @@ package io.github.frikit.rdg.scalatest
 import io.github.frikit.rdg.scaladsl.{Rdg, RdgTestSeeds}
 import org.scalatest.{Failed, Outcome, TestSuite, TestSuiteMixin}
 
-import scala.util.DynamicVariable
 import scala.util.control.NonFatal
 
 /**
@@ -37,21 +36,36 @@ import scala.util.control.NonFatal
  * When a test fails, `System.err` gets its seed and replay commands for sbt and Mill. Only the synchronous styles are
  * supported: the trait needs a `TestSuite`, so an async suite does not compile with it. The session exists while
  * `withFixture` runs the test: in the suite body, `beforeAll`, `afterAll`, and the `beforeEach` and `afterEach` of
- * `BeforeAndAfterEach`, which run around `withFixture`, there is none and [[rdgSession]] fails.
+ * `BeforeAndAfterEach`, which run around `withFixture`, there is none and [[rdgSession]] fails. It exists on the
+ * test's thread only: in an `IO`, a `Future` or another thread the test starts, read it on the test's thread first
+ * (`val session = rdgSession`) and pass it with `using session`.
  */
 trait RdgSuite extends TestSuiteMixin { this: TestSuite =>
 
   /** The suite's pin, the counterpart of the JUnit extension's `@RdgSeed`: every test uses it unless a replay setting is set. */
   protected def rdgSeed: Option[Long] = None
 
-  private val rdgCurrent = new DynamicVariable[Option[Rdg]](None)
+  /**
+   * The running test's session, on the test's thread only. A plain `ThreadLocal`, not an inheritable one, so that a
+   * thread a test starts, such as a worker of an `IO` runtime or an `ExecutionContext` that later tests use too,
+   * never keeps that test's session: there an `rdg[A]` fails instead of silently using another test's seed.
+   */
+  private val rdgCurrent: ThreadLocal[Option[Rdg]] = ThreadLocal.withInitial(() => None)
+
+  private def withRdgSession[R](session: Rdg)(body: => R): R = {
+    val previous = rdgCurrent.get
+    rdgCurrent.set(Some(session))
+    try body
+    finally rdgCurrent.set(previous)
+  }
 
   /** The running test's session; fails outside a test. */
-  protected final def rdgSession: Rdg = rdgCurrent.value.getOrElse(
+  protected final def rdgSession: Rdg = rdgCurrent.get.getOrElse(
     throw new IllegalStateException(
-      s"random-data-generator: the RdgSuite session of ${getClass.getName} exists only while a test runs, not in " +
-        "the suite body, beforeAll, beforeEach, afterEach or afterAll. There, use a session of your own, such as " +
-        "Rdg.seeded(42L)."
+      s"random-data-generator: the RdgSuite session of ${getClass.getName} exists only while a test runs, on the " +
+        "test's thread: not in the suite body, beforeAll, beforeEach, afterEach or afterAll, nor in an IO, a Future " +
+        "or another thread the test starts. There, use a session read on the test's thread (val session = " +
+        "rdgSession, then rdg[A](using session)) or one of your own, such as Rdg.seeded(42L)."
     )
   )
 
@@ -81,7 +95,7 @@ trait RdgSuite extends TestSuiteMixin { this: TestSuite =>
       case Left(invalid) => Failed(invalid)
       case Right(seed) =>
         val outcome =
-          try rdgCurrent.withValue(Some(Rdg.seeded(seed.value)))(super.withFixture(test))
+          try withRdgSession(Rdg.seeded(seed.value))(super.withFixture(test))
           catch {
             case NonFatal(thrown) =>
               rdgReport(report(test.name, seed))

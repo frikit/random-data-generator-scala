@@ -130,4 +130,13 @@ class RdgSuiteTest extends AnyFunSuite {
     assertCompiles("new org.scalatest.funsuite.AnyFunSuite with RdgSuite")
     assertTypeError("new org.scalatest.funsuite.AsyncFunSuite with RdgSuite")
   }
+
+  test("a thread a test starts does not keep its session for later tests") {
+    val suite = new WorkerFixture()
+    try assert(Fixture.run(suite).succeeded == 2)
+    finally suite.shutdown()
+    assert(suite.onWorker.size == 2)
+    for (attempt <- suite.onWorker)
+      assert(attempt.failed.get.getMessage.contains("on the test's thread"), attempt)
+  }
 }

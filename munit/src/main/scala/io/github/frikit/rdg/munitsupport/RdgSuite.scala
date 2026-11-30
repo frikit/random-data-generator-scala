@@ -9,7 +9,6 @@ package io.github.frikit.rdg.munitsupport
 import io.github.frikit.rdg.scaladsl.{Rdg, RdgTestSeeds}
 
 import scala.concurrent.Future
-import scala.util.DynamicVariable
 import scala.util.control.NonFatal
 
 /**
@@ -34,8 +33,9 @@ import scala.util.control.NonFatal
  *   1. else a seed drawn at random for the test.
  *
  * When a test fails, `System.err` gets its seed and replay commands for sbt and Mill. The session exists while the
- * test body runs on the test's thread: a test that returns a `Future` sees it only in its synchronous part, though
- * a failed `Future` is reported. The setup of a `FunFixture` runs in the test body and sees it; in the suite body,
+ * test body runs, on the test's thread only: a test that returns a `Future` sees it only in its synchronous part,
+ * though a failed `Future` is reported. In an `IO`, a `Future` or another thread the test starts, read it on the
+ * test's thread first (`val session = rdgSession`) and pass it with `using session`. The setup of a `FunFixture` runs in the test body and sees it; in the suite body,
  * `beforeAll`, `afterAll`, `beforeEach` and `afterEach`, which MUnit runs around the body, [[rdgSession]] fails.
  */
 trait RdgSuite extends munit.FunSuite {
@@ -43,14 +43,27 @@ trait RdgSuite extends munit.FunSuite {
   /** The suite's pin, the counterpart of the JUnit extension's `@RdgSeed`: every test uses it unless a replay setting is set. */
   protected def rdgSeed: Option[Long] = None
 
-  private val rdgCurrent = new DynamicVariable[Option[Rdg]](None)
+  /**
+   * The running test's session, on the test's thread only. A plain `ThreadLocal`, not an inheritable one, so that a
+   * thread a test starts, such as a worker of an `IO` runtime or an `ExecutionContext` that later tests use too,
+   * never keeps that test's session: there an `rdg[A]` fails instead of silently using another test's seed.
+   */
+  private val rdgCurrent: ThreadLocal[Option[Rdg]] = ThreadLocal.withInitial(() => None)
+
+  private def withRdgSession[R](session: Rdg)(body: => R): R = {
+    val previous = rdgCurrent.get
+    rdgCurrent.set(Some(session))
+    try body
+    finally rdgCurrent.set(previous)
+  }
 
   /** The running test's session; fails outside a test. */
-  protected final def rdgSession: Rdg = rdgCurrent.value.getOrElse(
+  protected final def rdgSession: Rdg = rdgCurrent.get.getOrElse(
     throw new IllegalStateException(
-      s"random-data-generator: the RdgSuite session of ${getClass.getName} exists only while a test runs, not in " +
-        "the suite body, beforeAll, beforeEach, afterEach or afterAll. There, use a session of your own, such as " +
-        "Rdg.seeded(42L)."
+      s"random-data-generator: the RdgSuite session of ${getClass.getName} exists only while a test runs, on the " +
+        "test's thread: not in the suite body, beforeAll, beforeEach, afterEach or afterAll, nor in an IO, a Future " +
+        "or another thread the test starts. There, use a session read on the test's thread (val session = " +
+        "rdgSession, then rdg[A](using session)) or one of your own, such as Rdg.seeded(42L)."
     )
   )
 
@@ -79,7 +92,7 @@ trait RdgSuite extends munit.FunSuite {
       rdgSeed
     )
     val result: Future[Any] =
-      try rdgCurrent.withValue(Some(Rdg.seeded(seed.value)))(test.body())
+      try withRdgSession(Rdg.seeded(seed.value))(test.body())
       catch {
         case NonFatal(thrown) =>
           reportFailure(thrown, test.name, seed)

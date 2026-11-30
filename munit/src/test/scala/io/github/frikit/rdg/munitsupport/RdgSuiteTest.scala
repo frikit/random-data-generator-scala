@@ -148,4 +148,13 @@ class RdgSuiteTest extends munit.FunSuite {
       Fixture.run(new FailingFixture(underMill)).reports.head.contains("Replay with Mill: mill app.test.testOnly ")
     )
   }
+
+  test("a thread a test starts does not keep its session for later tests") {
+    val suite = new WorkerFixture(Options())
+    try assertEquals(Fixture.run(suite).failures, Nil)
+    finally suite.shutdown()
+    assertEquals(suite.onWorker.size, 2)
+    for (attempt <- suite.onWorker)
+      assert(attempt.failed.get.getMessage.contains("on the test's thread"), attempt)
+  }
 }

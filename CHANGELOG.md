@@ -19,7 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `io.github.frikit:random-data-generator-scalatest_3`, a new module: `RdgSuite`, which gives each test of a
   synchronous ScalaTest suite its own session, seeded by `rdg.scalatest.seed` (config map, system property, or
   `RDG_SCALATEST_SEED`), else the suite's `rdgSeed`, else a random seed, and prints the seed and sbt and Mill replay
-  commands when the test fails.
+  commands when the test fails. The session is on the test's thread only: in an `IO`, a `Future` or a thread the test
+  starts, `rdgSession` fails and a session read on the test's thread is passed in with `using`.
 - `io.github.frikit:random-data-generator-munit_3`, a new module: the same `RdgSuite` for MUnit's `FunSuite`, seeded
   by `rdg.munit.seed` (system property, or `RDG_MUNIT_SEED`).
 - The modules build against random-data-generator-core at commit `ff0558b746af` (`1.0.0-dev.ff0558b746af`), whose

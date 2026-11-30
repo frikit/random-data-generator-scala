@@ -103,8 +103,10 @@ Core has no Scala dependency. What object generation needs to know about Scala c
 `scalatest/src/main/scala/io/github/frikit/rdg/scalatest/RdgSuite.scala`: `trait RdgSuite extends TestSuiteMixin`
 with the self-type `TestSuite`, so only synchronous suites can mix it in. `withFixture(NoArgTest)` resolves the seed
 (config map entry, system property, environment variable, then `rdgSeed`, then random), runs the test with
-`Rdg.seeded(seed)` in a `DynamicVariable`, and reports a `Failed` outcome, or an exception that a fixture below it
-throws, on `System.err`. `rdgSession` reads the running test's session and fails outside a test;
+`Rdg.seeded(seed)` set in a plain `ThreadLocal` and restored after it, and reports a `Failed` outcome, or an exception that a fixture below it
+throws, on `System.err`. `rdgSession` reads the running test's session and fails outside a test and on any other
+thread; the session must not be inheritable, or a worker thread a test starts would keep it for later tests (see
+[determinism](determinism-and-compatibility.md#how-the-test-integrations-seed-a-test));
 `protected inline given rdgGivenSession: Rdg = rdgSession` makes it the given `Rdg` of the suite, read anew at every
 use. The `private[scalatest]` members `rdgReport`, `rdgSystemProperty` and `rdgEnvironment` are seams for the tests.
 
@@ -112,7 +114,7 @@ use. The `private[scalatest]` members `rdgReport`, `rdgSystemProperty` and `rdgE
 
 `munit/src/main/scala/io/github/frikit/rdg/munitsupport/RdgSuite.scala`: `trait RdgSuite extends munit.FunSuite`. It
 appends a `TestTransform` to `munitTestTransforms` that resolves the seed (system property, environment variable,
-`rdgSeed`, random), runs the test body with the session in a `DynamicVariable`, and reports a failed test, a failed
+`rdgSeed`, random), runs the test body with the session in the same plain `ThreadLocal`, and reports a failed test, a failed
 `Future` included, but not one that an assumption skips. MUnit runs a synchronous body on the calling thread (its
 execution context is parasitic), so the session is visible there. Its `inline given` and seams are those of the
 ScalaTest trait.
