@@ -1,0 +1,10 @@
+# Exceptions for scripts/verify_contributor_docs.py: one per line, as "name <text>", "unchecked <glob>" or "unlisted <glob>".
+
+# The directory of sbt's own jars in the coursier cache, outside the repository.
+name sbt-boot/
+# The GitHub action that installs the sbt runner in CI.
+name sbt/setup-sbt
+
+# Templates and the file that only imports AGENTS.md.
+unlisted .github/*
+unlisted CLAUDE.md

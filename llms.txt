@@ -1,0 +1,24 @@
+# random-data-generator-scala
+
+> The Scala 3 integration of random-data-generator, seeded and locale-aware random test data for the JVM: `rdg[A]` over an `Rdg` session, a construction adapter for case classes, and `RdgSuite` for ScalaTest and MUnit, built on random-data-generator-core. User guide: https://frikit.github.io/random-data-generator-core/scala/
+
+## Docs
+
+- [README](README.md): the modules, their coordinates, a first use of each, the limits of this version, and how to build
+- [Versioning](VERSIONING.md): what each release promises, the public API and the seeded values it keeps
+- [Changelog](CHANGELOG.md): what changed in each release and what is unreleased
+- [Security policy](SECURITY.md): supported versions and how to report a vulnerability
+- [Consumer examples](examples/README.md): the standalone builds that consume the published modules
+- [sbt example](examples/scala-sbt/README.md): ScalaTest with `RdgSuite`, built by sbt
+- [Mill example](examples/scala-mill/README.md): MUnit with `RdgSuite`, built by Mill
+
+## Development
+
+- [AGENTS.md](AGENTS.md): contributor rules, layout, commands, how to work and the definition of done
+- [Contributing](CONTRIBUTING.md): the workflow and requirements for a pull request
+- [Documentation map](docs/README.md): every maintainer document and what it covers
+- [Architecture](docs/development/architecture.md): the modules, their main types and how they use core
+- [Determinism and compatibility](docs/development/determinism-and-compatibility.md): how seeds and the public API are kept stable
+- [Testing and the gate](docs/development/testing.md): the test sets, coverage floors, the gate's steps and what breaks them
+- [Dependency reproducibility](docs/development/dependency-reproducibility.md): the jar checksum list, the pinned core and Dependabot updates
+- [Release runbook](docs/release-runbook.md): the state of the release process, which is not written yet
