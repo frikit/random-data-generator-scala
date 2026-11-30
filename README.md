@@ -2,6 +2,10 @@
 
 [![tests + coverage](https://github.com/frikit/random-data-generator-scala/actions/workflows/continuous-integration-workflow.yml/badge.svg)](https://github.com/frikit/random-data-generator-scala/actions/workflows/continuous-integration-workflow.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-frikit.github.io-blue.svg)](https://frikit.github.io/random-data-generator-core/scala/)
+
+Documentation: the [Scala page](https://frikit.github.io/random-data-generator-core/scala/) of the family's site; the
+limits of this version are listed below.
 
 random-data-generator is a seeded, locale-aware random and fake-data generation toolkit for Java 17 and later. This
 repository holds its Scala 3 integrations: a Scala API, which also lets object generation build case classes, and
