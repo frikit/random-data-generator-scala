@@ -59,7 +59,11 @@ order:
 2. else `rdgSeed`, the suite's pin, the counterpart of `@RdgSeed`;
 3. else a seed drawn from a `java.util.Random` shared by the JVM, which the failure report prints.
 
-The test's session is `Rdg.seeded(seed)`, created when the test starts and visible only while it runs. Unlike the
+The test's session is `Rdg.seeded(seed)`, created when the test starts and visible only while it runs, and only on
+the test's thread: a plain `ThreadLocal`, set and restored around the test. It must not be inheritable. A worker
+thread that a test starts, such as one of an `IO` runtime's pools or an `ExecutionContext`'s, outlives the test, and
+with an inheritable session it would give the next tests the first one's seed without an error, which breaks replay.
+`RdgSuiteTest` of each module checks that such a worker sees no session. Unlike the
 JUnit extension, the integrations take no recipe yet; that comes later and would add a setting, not change these.
 
 ## How seeded output changes by accident

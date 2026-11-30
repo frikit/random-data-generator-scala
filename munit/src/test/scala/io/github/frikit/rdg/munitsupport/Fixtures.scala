@@ -156,3 +156,17 @@ class EachFixture(options: Options) extends Fixture(options) {
   private val withSession = FunFixture[Rdg](_ => { inFixtureSetup = Try(rdgSession); rdgSession }, _ => ())
   withSession.test("runs") { session => assert(session eq rdgSession); record() }
 }
+
+/**
+ * A worker thread started in the first test, as an `IO` runtime or an `ExecutionContext` starts one, and used again
+ * in the second: it must not see either test's session.
+ */
+class WorkerFixture(options: Options) extends Fixture(options) {
+  private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+  val onWorker = ListBuffer.empty[Try[Rdg]]
+  private def fromWorker(): Try[Rdg] =
+    worker.submit(new java.util.concurrent.Callable[Try[Rdg]] { def call(): Try[Rdg] = Try(rdgSession) }).get()
+  test("first starts the worker") { onWorker += fromWorker() }
+  test("second uses it") { onWorker += fromWorker() }
+  def shutdown(): Unit = worker.shutdown()
+}

@@ -180,7 +180,9 @@ These shapes fail with a message that names the limit and the way out, unless th
 - **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
 - **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); an
   MUnit test that returns a `Future` sees the session only in its synchronous part; no session outside a test (suite
-  body, `beforeAll`, `beforeEach`, `afterEach`, `afterAll`; an MUnit `FunFixture`'s setup has it); a seed only, no
+  body, `beforeAll`, `beforeEach`, `afterEach`, `afterAll`; an MUnit `FunFixture`'s setup has it); the session is on
+  the test's thread only, so in an `IO`, a `Future` or a thread the test starts `rdgSession` fails, and a session read
+  on the test's thread is passed in (`val session = rdgSession`, then `rdg[A](using session)`); a seed only, no
   core recipe yet; a test name with a quote, backslash, `$` or backtick makes the replay command select the whole
   suite; the Mill line names the test module only when it runs under Mill with a plain module path (it reads Mill's
   sandbox directory, `out/<module>/<task>.dest/sandbox`).
