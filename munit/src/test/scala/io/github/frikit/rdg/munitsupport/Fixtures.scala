@@ -178,8 +178,38 @@ class SiblingNamesFixture(fails: Boolean) extends Fixture(Options()) {
 }
 
 /**
+ * Tests of the given names, in that order. The one whose position the system property `rdg.test.fails` holds
+ * fails: MUnit's test framework creates a suite through the constructor without parameters.
+ */
+abstract class NamedTestsFixture(names: String*) extends Fixture(Options()) {
+  private val failing = sys.props.get("rdg.test.fails")
+  names.zipWithIndex.foreach { (name, position) =>
+    test(name) {
+      record()
+      if (failing.contains(position.toString)) fail("simulated")
+    }
+  }
+}
+
+/** A suite that gives the runner its tests in another order than it declares them. */
+class ReorderedFixture extends NamedTestsFixture("b", "a") {
+  override def munitTests(): Seq[Test] = super.munitTests().sortBy(_.name)
+}
+
+/** A test whose own name is what MUnit's runner calls the second of two other tests. */
+class NumberedNameFixture extends NamedTestsFixture("x", "x", "x-1")
+
+/** A test whose name holds MUnit's wildcard, which matches the name of another test too. */
+class WildcardNameFixture extends NamedTestsFixture("a*", "ab", "other")
+
+/** A suite that gives the runner other tests than RdgSuite's: each wrapped once more. */
+class RewrappedFixture extends NamedTestsFixture("fails", "passes") {
+  override def munitTests(): Seq[Test] = super.munitTests().map(test => test.withBody(() => test.body()))
+}
+
+/**
  * Tests whose names MUnit's runner does not take as they are: it numbers the second of two tests of one name, and
- * writes a character that cannot be seen, such as a tab, as its escape. Each replay selects one of them.
+ * writes a character that cannot be seen, such as a tab, as its escape.
  */
 class RunnerNamesFixture(fails: String) extends Fixture(Options()) {
   def this() = this(sys.props.getOrElse("rdg.test.fails", ""))
@@ -198,11 +228,11 @@ class RunnerNamesFixture(fails: String) extends Fixture(Options()) {
   }
 }
 
-/** A suite that gives its tests once only, so the name the runner gives a test cannot be looked up afterwards. */
-class TestsOnceFixture extends Fixture(Options()) {
+/** A suite that gives its tests once only: asked again, it gives none, or fails. */
+class TestsOnceFixture(again: () => Seq[munit.Test]) extends Fixture(Options()) {
   private var asked = false
   override def munitTests(): Seq[Test] =
-    if (asked) Nil
+    if (asked) again()
     else {
       asked = true
       super.munitTests()

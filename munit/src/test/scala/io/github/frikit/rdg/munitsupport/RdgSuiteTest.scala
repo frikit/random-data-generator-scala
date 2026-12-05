@@ -240,17 +240,76 @@ class RdgSuiteTest extends munit.FunSuite {
     finally sys.props.remove("rdg.test.fails")
   }
 
-  test("the replay command selects the failing one of two tests of one name, by the name MUnit runs it under") {
+  /** What `Fixture.run` gives for a suite of named tests of which the one at `position` fails. */
+  private def failingAt(position: Int)(suite: => io.github.frikit.rdg.munitsupport.Fixture): Run = {
+    sys.props("rdg.test.fails") = position.toString
+    try Fixture.run(suite)
+    finally sys.props.remove("rdg.test.fails")
+  }
+
+  private def wholeSuite(suite: Class[?], report: String)(using munit.Location): Unit =
+    assert(report.contains(s"sbt 'testOnly ${suite.getName} -- -D"), report)
+
+  test("the replay command selects the failing test when the suite gives the runner its tests in another order") {
+    import sbt.testing.Status.{Failure, Success}
+    val suite = classOf[ReorderedFixture]
+    val run = failingAt(0)(new ReorderedFixture)
+    assertEquals(run.reports.size, 1)
+    assert(run.reports.head.contains("test 'b' of"), run.reports.head)
+    assert(run.reports.head.contains(s"""-- "${suite.getName}.b" -D"""), run.reports.head)
+    assertEquals(replayed(suite, run.reports.head, fails = "0"), List(s"${suite.getName}.b" -> Failure))
+    assertEquals(replayed(suite, run.reports.head, fails = ""), List(s"${suite.getName}.b" -> Success))
+  }
+
+  test("the replay command runs the whole suite for one of two tests of one name, which MUnit numbers by order") {
     import sbt.testing.Status.{Failure, Success}
     val suite = classOf[RunnerNamesFixture]
     val fixture = new RunnerNamesFixture("second")
     val run = Fixture.run(fixture)
     assertEquals(run.reports.size, 1)
     assert(run.reports.head.contains("test 'same' of"), run.reports.head)
-    assert(run.reports.head.contains(s"""-- "${suite.getName}.same-1" -D"""), run.reports.head)
-    assertEquals(replayed(suite, run.reports.head, fails = "second"), List(s"${suite.getName}.same-1" -> Failure))
-    assertEquals(replayed(suite, run.reports.head, fails = ""), List(s"${suite.getName}.same-1" -> Success))
-    assertEquals(fixture.suiteSetups, 1, "looking the name up runs nothing of the suite")
+    wholeSuite(suite, run.reports.head)
+    val names = List("same", "same-1", "with a\\ttab").map(name => s"${suite.getName}.$name")
+    assertEquals(replayed(suite, run.reports.head, fails = "second"), names.zip(List(Success, Failure, Success)))
+    assertEquals(fixture.suiteSetups, 1, "looking the names up runs nothing of the suite")
+  }
+
+  test("the replay command runs the whole suite when its selector could run another test") {
+    import sbt.testing.Status.{Failure, Success}
+    // MUnit calls the second test x-1, which is the third test's own name; the third is x-1-1 then.
+    val numbered = classOf[NumberedNameFixture]
+    val literal = failingAt(2)(new NumberedNameFixture)
+    assertEquals(literal.reports.size, 1)
+    assert(literal.reports.head.contains("test 'x-1' of"), literal.reports.head)
+    wholeSuite(numbered, literal.reports.head)
+    val names = List("x", "x-1", "x-1-1").map(name => s"${numbered.getName}.$name")
+    assertEquals(replayed(numbered, literal.reports.head, fails = "2"), names.zip(List(Success, Success, Failure)))
+
+    // The * of the first test's name is MUnit's wildcard, and matches the second test's name as well.
+    val wildcard = classOf[WildcardNameFixture]
+    val starred = failingAt(0)(new WildcardNameFixture)
+    wholeSuite(wildcard, starred.reports.head)
+    val other = failingAt(2)(new WildcardNameFixture)
+    assert(other.reports.head.contains(s"""-- "${wildcard.getName}.other" -D"""), other.reports.head)
+    assertEquals(replayed(wildcard, other.reports.head, fails = "2"), List(s"${wildcard.getName}.other" -> Failure))
+  }
+
+  test("the replay command runs the whole suite when the failing test is not among the tests the suite gives") {
+    import sbt.testing.Status.{Failure, Success}
+    val suite = classOf[RewrappedFixture]
+    val run = failingAt(0)(new RewrappedFixture)
+    assertEquals(run.reports.size, 1)
+    wholeSuite(suite, run.reports.head)
+    val names = List("fails", "passes").map(name => s"${suite.getName}.$name")
+    assertEquals(replayed(suite, run.reports.head, fails = "0"), names.zip(List(Failure, Success)))
+
+    // Asked again, the suite gives no tests, or fails.
+    val none = Fixture.run(new TestsOnceFixture(() => Nil))
+    assertEquals(none.reports.size, 1)
+    wholeSuite(classOf[TestsOnceFixture], none.reports.head)
+    val throwing = Fixture.run(new TestsOnceFixture(() => throw new IllegalStateException("simulated")))
+    assertEquals(throwing.reports.size, 1)
+    wholeSuite(classOf[TestsOnceFixture], throwing.reports.head)
   }
 
   test("the replay command runs the whole suite when the quotes cannot hold the name MUnit runs the test under") {
@@ -258,14 +317,9 @@ class RdgSuiteTest extends munit.FunSuite {
     val suite = classOf[RunnerNamesFixture]
     val run = Fixture.run(new RunnerNamesFixture("tab"))
     assertEquals(run.reports.size, 1)
-    assert(run.reports.head.contains(s"sbt 'testOnly ${suite.getName} -- -D"), run.reports.head)
+    wholeSuite(suite, run.reports.head)
     val names = List("same", "same-1", "with a\\ttab").map(name => s"${suite.getName}.$name")
     assertEquals(replayed(suite, run.reports.head, fails = "tab"), names.zip(List(Success, Success, Failure)))
-
-    // The name cannot be told at all: the suite gives no tests when it is asked again.
-    val once = Fixture.run(new TestsOnceFixture)
-    assertEquals(once.reports.size, 1)
-    assert(once.reports.head.contains(s"sbt 'testOnly ${classOf[TestsOnceFixture].getName} -- -D"), once.reports.head)
   }
 
   test("the replay command selects the failing test only, also when another test's name ends with its name") {

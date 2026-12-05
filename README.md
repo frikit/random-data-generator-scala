@@ -134,8 +134,8 @@ on with `, pinned by rdgSeed.` for the suite's pin and with `, set by <where>.` 
 The replay setting is `rdg.scalatest.seed` (ScalaTest's config map, then the system property, then
 `RDG_SCALATEST_SEED`) or `rdg.munit.seed` (the system property, then `RDG_MUNIT_SEED`). Both printed commands pass it
 as a framework argument, which reaches a forked test JVM too, and select the failing test alone: ScalaTest by its
-exact name (`-t`), MUnit by `"<suite>.<test>"`, with the test under the name MUnit's runner gives it: the second of
-two tests of one name is `<test>-1`.
+exact name (`-t`), MUnit by `"<suite>.<test>"`. MUnit's commands run the whole suite instead where that selector
+could run another test, as for one of two tests of one name, which MUnit numbers by their order.
 
 A test that did not fail is not reported: not a cancelled or a pending ScalaTest test, nor an MUnit test that an
 assumption skips. A test that passed is reported when a teardown after it fails, since the teardown may have failed
@@ -226,9 +226,12 @@ These shapes fail with a message that names the limit and the way out, unless th
   on the test's thread is passed in (`val session = rdgSession`, then `rdg[A](using session)`); a seed only, no
   core recipe yet; a test name with a quote, backslash, `$` or backtick makes the replay command select the whole
   suite, and in MUnit's so does a character that cannot be seen, such as a tab, which MUnit's runner writes as an
-  escape; in MUnit's a `*` in the test's name is a wildcard, as is each `$` of a nested suite's class name; in
-  ScalaTest, the teardown of a trait that comes after `RdgSuite` in the `with` list runs out of its sight, so when it
-  fails the suite aborts without the seed; the
+  escape. MUnit's selector is a glob, in which a `*` of the test's name and each `$` of a nested suite's class name
+  is a wildcard: its replay command runs the whole suite as well when the selector could match another test of the
+  suite under a name MUnit's runner can give it (two tests of one name, a test named like the numbered form of
+  another, `x-1`, or a wildcard that matches another test's name), and when the suite overrides `munitTests()`
+  and replaces the tests it gets from `super`. In ScalaTest, the teardown of a trait that comes after `RdgSuite` in
+  the `with` list runs out of its sight, so when it fails the suite aborts without the seed. The
   Mill line names the test module only when it runs under Mill with a plain module path (it reads Mill's
   sandbox directory, `out/<module>/<task>.dest/sandbox`).
 
