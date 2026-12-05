@@ -83,7 +83,8 @@ JUnit extension, the integrations take no recipe yet; that comes later and would
 The seed is reported when the test generated in a session and did not pass: it failed, or a teardown after it failed
 (MUnit's `afterEach`; in ScalaTest what runs after the test in `runTest` below `RdgSuite`). A cancelled, pending or
 skipped test is not reported, also when a teardown after it fails, and each test is reported once. The replay
-commands select the test alone.
+commands select the test alone; MUnit's run the whole suite where a selector could run another test, as for one of
+two tests of one name.
 
 ## How seeded output changes by accident
 

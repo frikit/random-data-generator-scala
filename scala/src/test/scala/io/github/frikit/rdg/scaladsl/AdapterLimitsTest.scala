@@ -96,6 +96,7 @@ class AdapterLimitsTest extends munit.FunSuite {
     import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
     val cards = Rdg(GeneratorConfig.builder().seed(1L).objectSubtype(classOf[Payment], classOf[Card]).build())
     assert(rdg[Payment](using cards).isInstanceOf[Card])
+    assert(rdg[Holder](using cards).payment.isInstanceOf[Card], "a parameter of the trait's type is built too")
     val ambiguous =
       Rdg(GeneratorConfig.builder().seed(1L).objectSubtype(classOf[Payment], classOf[AmbiguousPay]).build())
     for (attempt <- List(() => rdg[Payment](using ambiguous), () => rdgList[Payment](2)(using ambiguous))) {

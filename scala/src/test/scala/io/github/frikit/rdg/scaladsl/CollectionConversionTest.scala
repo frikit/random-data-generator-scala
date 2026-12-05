@@ -114,7 +114,7 @@ class CollectionConversionTest extends munit.FunSuite {
     assert(restored.members.forall(_.peers eq restored.members), "the members of the Set point at the Set")
     assertEquals(restored.nodes.getClass, graph.nodes.getClass)
     assertEquals(restored.members.getClass, graph.members.getClass)
-    // What is derived from a collection that was read back is serializable again.
+    // A collection that was read back works like any other once its index is built again.
     assertEquals((restored.members + new Node).size, 4)
     assertEquals(restored.nodes.updated("added", new Node).keys.toList, graph.nodes.keys.toList :+ "added")
   }

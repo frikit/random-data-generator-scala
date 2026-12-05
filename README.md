@@ -202,12 +202,12 @@ These shapes fail with a message that names the limit and the way out, unless th
 - **Later parameter lists** are generated like the first; a given instance is never looked up. A parameter of a
   concrete type, a primitive or an array is generated, `using` or not; one whose type is a trait or an abstract class
   fails with this module's message, or with core's "No generator is registered" when it is also a field (`using val`).
-- **Sealed traits and abstract classes** are not generated, because the JVM does not mark a Scala sealed trait and
-  nothing else says which subclass to build. As a parameter's type one fails with core's "Unsupported type … No
-  generator is registered" message, and as the root (`rdg[Payment]`) with this module's; name the subclass to build
-  (`objectSubtype(classOf[Payment], classOf[Card])`), register a type override
-  (`objectOverride(classOf[Payment], generator)`), or generate one of its case classes. A failure to build the
-  subclass that `objectSubtype` names, or of the override, is core's own.
+- **Sealed traits and abstract classes** are not generated on their own, because the JVM does not mark a Scala sealed
+  trait and nothing else says which subclass to build. As a parameter's type one fails with core's "Unsupported type
+  … No generator is registered" message, and as the root (`rdg[Payment]`) with this module's. Name the subclass to
+  build (`objectSubtype(classOf[Payment], classOf[Card])`) or register a type override
+  (`objectOverride(classOf[Payment], generator)`), which serve the root and a parameter alike, or generate one of
+  its case classes. A failure to build the subclass that `objectSubtype` names, or of the override, is core's own.
 - **A class that is not a case class** is built by core alone, so an `Option` or a Scala collection in it fails with
   core's "No generator is registered".
 - **A case class declared inside a method** has its defaults generated, since its class file has no default getters.
@@ -222,7 +222,8 @@ These shapes fail with a message that names the limit and the way out, unless th
   its class's own state and the other a property (a superclass with a private `memo` and a case class with
   `var memo`), or both are private and one setter stands for both. Core tells the fields of an object apart by
   their names only, so it would fill both or neither; the failure names both classes. Rename one of the fields. A
-  constructor parameter of a superclass field's name is fine: the constructor sets it.
+  constructor parameter of a superclass field's name is not refused: the constructor sets the parameter, and the
+  superclass's field keeps what its class gave it, since core fills no field of a parameter's name.
 - **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
 - **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); a
   ScalaTest suite with a fixture parameter (`FixtureAnyFunSuite` and the other `FixtureAny*` styles) has the session
