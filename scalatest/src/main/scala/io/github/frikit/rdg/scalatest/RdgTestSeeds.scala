@@ -4,17 +4,20 @@
  * Licensed under the MIT License. See LICENSE in the project root for license information.
  */
 
-package io.github.frikit.rdg.scaladsl
+package io.github.frikit.rdg.scalatest
 
 import java.util.Random
 import scala.jdk.CollectionConverters.*
 
 /**
- * The seed contract that the ScalaTest and MUnit integrations share, the JUnit extension's: a replay setting is the
- * seed the test uses; else the suite's pin; else a seed drawn at random for the test, reported on failure with the
- * commands that replay it. Not public API: the integrations of this repository call it.
+ * The seed contract of [[RdgSuite]], the JUnit extension's: a replay setting is the seed the test uses; else the
+ * suite's pin; else a seed drawn at random for the test, reported on failure with the commands that replay it.
+ *
+ * The MUnit module has the same object in its own package, and the two are kept the same. Each module has its
+ * own, so that neither calls a declaration of the Scala module that is not public API: the modules are versioned
+ * apart, and nothing checks such a declaration for compatibility.
  */
-private[rdg] object RdgTestSeeds {
+private[scalatest] object RdgTestSeeds {
 
   /** A test's seed: whether it was set (a replay setting or the suite's pin), and where it came from. */
   final case class Seed(value: Long, pinned: Boolean, source: String)

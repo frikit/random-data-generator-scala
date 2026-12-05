@@ -4,9 +4,9 @@
  * Licensed under the MIT License. See LICENSE in the project root for license information.
  */
 
-package io.github.frikit.rdg.scaladsl
+package io.github.frikit.rdg.munitsupport
 
-/** The seed contract that the ScalaTest and MUnit integrations share. */
+/** The seed contract of RdgSuite: the precedence, the report, the quoting and the Mill module. */
 class RdgTestSeedsTest extends munit.FunSuite {
 
   test("the first replay setting found wins, then the pin, then a random seed") {

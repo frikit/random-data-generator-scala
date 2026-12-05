@@ -8,6 +8,8 @@ package io.github.frikit.rdg.munitsupport
 
 import io.github.frikit.rdg.scaladsl.*
 
+import scala.jdk.CollectionConverters.*
+
 /**
  * The seed contract of RdgSuite, the JUnit extension's: a replay setting, then the suite's pin, then a random seed per
  * test; the report of a failing test; and a session per test.
@@ -147,6 +149,22 @@ class RdgSuiteTest extends munit.FunSuite {
     assert(
       Fixture.run(new FailingFixture(underMill)).reports.head.contains("Replay with Mill: mill app.test.testOnly ")
     )
+  }
+
+  test("the module names only the public API of the Scala module, which its compatibility check covers") {
+    // The Scala module and this one are versioned apart, so a later Scala module can run with this one. The class
+    // files of this module must then name nothing of it but what its public API keeps: the session type Rdg.
+    val root = java.nio.file.Paths.get(classOf[RdgSuite].getProtectionDomain.getCodeSource.getLocation.toURI)
+    val paths = java.nio.file.Files.walk(root)
+    val named =
+      try {
+        val reference = """io/github/frikit/rdg/scaladsl/([\w$]+)""".r
+        paths.iterator.asScala.filter(_.toString.endsWith(".class")).flatMap { file =>
+          val text = new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.ISO_8859_1)
+          reference.findAllMatchIn(text).map(_.group(1))
+        }.toSet
+      } finally paths.close()
+    assertEquals(named, Set("Rdg", "Rdg$"))
   }
 
   test("a thread a test starts does not keep its session for later tests") {

@@ -57,8 +57,8 @@ parameter leaves the others' values alone.
 
 ## How the test integrations seed a test
 
-Both `RdgSuite`s follow the JUnit extension's contract, through `RdgTestSeeds.resolve`. A test's seed is, in this
-order:
+Both `RdgSuite`s follow the JUnit extension's contract, each through the `RdgTestSeeds.resolve` of its own module.
+A test's seed is, in this order:
 
 1. the replay setting: for ScalaTest `rdg.scalatest.seed` from the config map, then the system property of that
    name, then `RDG_SCALATEST_SEED`; for MUnit the system property `rdg.munit.seed`, then `RDG_MUNIT_SEED`. A value
@@ -126,8 +126,11 @@ everything:
 - **Behaviour.** A function that keeps its signature but changes what it returns or throws is a change for users
   even though the check passes.
 
-`private[rdg]` and `private[scaladsl]` declarations, such as `RdgTestSeeds` and `ScalaCaseClassAdapter`, are public
-on the JVM but not API; the test modules of the same release call `RdgTestSeeds`, so they are released together.
+`private[scaladsl]`, `private[scalatest]` and `private[munitsupport]` declarations, such as `ScalaCaseClassAdapter`
+and `RdgTestSeeds`, are public on the JVM but not API, and MiMa does not check them. So no module calls such a
+declaration of another one: the modules are versioned apart, and a later `scala` module must run with an earlier test
+module. That is why each test module has its own `RdgTestSeeds`, and why the `scala` module declares nothing as
+`private[rdg]`.
 
 ### Removing or changing API
 

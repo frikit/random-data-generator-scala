@@ -103,8 +103,12 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     `None`. A kept default and the content of a field override's value are not checked: they are the caller's. A
     constructor that throws is reported with the class.
 - **`ScalaLimits.scala`**: every limit's message, each naming the parameter, the limit and the way out.
-- **`RdgTestSeeds.scala`**: `private[rdg]`, shared by the two test integrations: the seed precedence (`resolve`), the
-  failure report, the quoting of a test name, and the Mill test module that runs the JVM.
+
+Nothing in this module is `private[rdg]`: what is not public API is `private[scaladsl]`, so the compiler stops the
+test modules from calling it. The three artifacts are versioned apart, and a user can run a later `scala` module with
+an earlier test module, so a test module may call only what MiMa checks, which is the session type `Rdg`.
+`RdgSuiteTest` of each test module reads the module's class files and fails when they name anything else of this
+package.
 
 ## scalatest
 
@@ -118,6 +122,10 @@ thread; the session must not be inheritable, or a worker thread a test starts wo
 `protected inline given rdgGivenSession: Rdg = rdgSession` makes it the given `Rdg` of the suite, read anew at every
 use. The `private[scalatest]` members `rdgReport`, `rdgSystemProperty` and `rdgEnvironment` are seams for the tests.
 
+`RdgTestSeeds.scala`, beside it and `private[scalatest]`, is the seed contract: the seed precedence (`resolve`), the
+failure report, the quoting of a test name, and the Mill test module that runs the JVM. The MUnit module has the same
+object in its own package; keep the two the same, and change both when you change one.
+
 ## munit
 
 `munit/src/main/scala/io/github/frikit/rdg/munitsupport/RdgSuite.scala`: `trait RdgSuite extends munit.FunSuite`. It
@@ -125,7 +133,7 @@ appends a `TestTransform` to `munitTestTransforms` that resolves the seed (syste
 `rdgSeed`, random), runs the test body with the session in the same plain `ThreadLocal`, and reports a failed test, a failed
 `Future` included, but not one that an assumption skips. MUnit runs a synchronous body on the calling thread (its
 execution context is parasitic), so the session is visible there. Its `inline given` and seams are those of the
-ScalaTest trait.
+ScalaTest trait, and its `RdgTestSeeds.scala`, `private[munitsupport]`, is the ScalaTest module's.
 
 ## Things that surprise newcomers
 

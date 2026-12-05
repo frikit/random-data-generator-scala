@@ -6,7 +6,7 @@
 
 package io.github.frikit.rdg.munitsupport
 
-import io.github.frikit.rdg.scaladsl.{Rdg, RdgTestSeeds}
+import io.github.frikit.rdg.scaladsl.Rdg
 
 import scala.concurrent.Future
 import scala.util.control.NonFatal

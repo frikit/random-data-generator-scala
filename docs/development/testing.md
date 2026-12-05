@@ -8,8 +8,8 @@ values.
 
 | Where | Framework | Runs | Purpose |
 | --- | --- | --- | --- |
-| `scala/src/test` | MUnit (Scala), two Java fixtures | `sbt scala/test` | Sessions, the `Generator` syntax, the adapter, its limits, pinned seeded values, and the shared seed contract. |
-| `scalatest/src/test` | ScalaTest `AnyFunSuite` | `sbt scalatest/test` | `RdgSuite` for ScalaTest: seed precedence, the report, replay, the session per test. |
+| `scala/src/test` | MUnit (Scala), three Java fixtures | `sbt scala/test` | Sessions, the `Generator` syntax, the adapter, its limits, and pinned seeded values. |
+| `scalatest/src/test` | ScalaTest `AnyFunSuite` | `sbt scalatest/test` | `RdgSuite` for ScalaTest: seed precedence, the report, replay, the session per test, and the seed contract. |
 | `munit/src/test` | MUnit | `sbt munit/test` | `RdgSuite` for MUnit, the same contract, failed `Future`s and skipped tests. |
 | `examples/` | each project's own | `scripts/verify_examples_local.sh` | Standalone sbt and Mill consumers against the modules published into `.rdg-local-repo/`, and one run of each printed replay command. |
 
@@ -57,7 +57,7 @@ each failure against core's changelog:
 | Recursion | `RecursionTest` | You touch how the adapter refuses a case class that contains itself; it runs 300 seeds of each shape under a time limit. |
 | Limits | `AdapterLimitsTest`, `AdapterEdgeCasesTest` | You add or change a limit's message. |
 | Generator syntax | `GeneratorSyntaxTest` | You touch the extension methods. |
-| Seed contract | `RdgTestSeedsTest` | You touch the precedence, the report or the quoting. |
+| Seed contract | `RdgTestSeedsTest` (both test modules) | You touch the precedence, the report or the quoting; change both modules' `RdgTestSeeds` together. |
 | Replay end to end | `RdgSuiteTest` (both test modules), `ReplayExampleTest` (both examples) | You touch the seed or the replay commands. |
 
 ## The gate

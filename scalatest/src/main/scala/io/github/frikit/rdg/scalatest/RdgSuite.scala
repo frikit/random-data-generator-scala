@@ -6,7 +6,7 @@
 
 package io.github.frikit.rdg.scalatest
 
-import io.github.frikit.rdg.scaladsl.{Rdg, RdgTestSeeds}
+import io.github.frikit.rdg.scaladsl.Rdg
 import org.scalatest.{Failed, Outcome, TestSuite, TestSuiteMixin}
 
 import scala.util.control.NonFatal
