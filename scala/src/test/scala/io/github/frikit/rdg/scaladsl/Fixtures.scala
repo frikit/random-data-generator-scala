@@ -109,6 +109,16 @@ enum Color extends java.lang.Enum[Color] {
 }
 final case class Paint(color: Color)
 
+enum Weekday extends java.lang.Enum[Weekday] {
+  case Mon, Tue, Wed, Thu, Fri, Sat, Sun
+}
+final case class Rota(days: Set[Weekday], shifts: Map[Weekday, String])
+final case class Labelled(labels: Set[String], byLabel: Map[String, java.lang.Integer])
+final case class LabelledInherited(
+    labels: scala.collection.Set[String],
+    byLabel: scala.collection.Map[String, java.lang.Integer]
+)
+
 final case class Nick(nickname: Option[String])
 
 final case class OptionalValues(values: Map[String, Option[String]])

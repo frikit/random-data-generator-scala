@@ -14,7 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `rdgGenerator[A]`, which take the given `Rdg` or a new unseeded one; `sample`, `take(n)` and `lazyList` on core's
   `Generator`; and a core `ObjectConstructionAdapter` that builds case classes through their constructor, keeps
   their defaults unless an override names the parameter or its type, maps `Option`, `List`, `Vector`, `Seq`, `Set`,
-  `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. The shapes it does not support, a case
+  `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. A generated `Set` is a
+  `scala.collection.immutable.ListSet` and a generated `Map` a `VectorMap`, so they iterate in the order the seed
+  gave their entries, the same in every JVM run, and print as `ListSet(...)` and `VectorMap(...)`. The shapes it does not support, a case
   class that contains itself among them, fail with a message that names the limit; the README lists them.
 - `io.github.frikit:random-data-generator-scalatest_3`, a new module: `RdgSuite`, which gives each test of a
   synchronous ScalaTest suite its own session, seeded by `rdg.scalatest.seed` (config map, system property, or

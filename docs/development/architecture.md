@@ -81,7 +81,7 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     `@Fake("email")` on the parameter and `@(Fake @field)("email")` both work, as the Kotlin adapter chooses.
   - **`ScalaTypes`** maps `Option` to `java.util.Optional`, `List`, `Seq` and `Vector` to `java.util.List`, `Set` to
     `java.util.Set`, `Map` to `java.util.Map`, `BigDecimal` and `BigInt` to the Java numbers, and converts core's
-    value back; a type argument recorded as `Object` (a primitive or `Any`), a type variable, a tuple, an `Either`, an
+    value back, a `Set` to a `ListSet` and a `Map` to a `VectorMap`, which keep core's order; a type argument recorded as `Object` (a primitive or `Any`), a type variable, a tuple, an `Either`, an
     Scala 3 enum that is not a JVM enum, an unmapped Scala collection and a generic case class fail.
     `JavaParameterizedType` is the `ParameterizedType` it builds, equal to the JDK's reflected type of the same
     structure.
