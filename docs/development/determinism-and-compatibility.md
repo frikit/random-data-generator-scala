@@ -46,7 +46,9 @@ which parameters core generates:
   seed gives the same `head`, `toList` and `mkString` in every JVM run. They are this module's own, each over a
   `VectorMap`: built with one hash lookup for each entry, where a `ListSet` compares each new element with all it
   holds; insertion-ordered still after an entry is added or removed; and serializable, which a `VectorMap` is not,
-  so a case class that holds one can be serialized. A hash-based
+  so a case class that holds one can be serialized. Each is written as itself with its entries as array fields, and
+  builds its index again on first use, so an entry that refers to the collection it is in is read back with that
+  reference. A hash-based
   `Set` or `Map` would not keep the order: beyond four entries it orders them by hash code, and that of an enum
   constant, or of any class without a `hashCode` of its own, differs from run to run. Each collection is converted
   through its iterator, since mapping a wrapped Java `Set` or `Map` builds a hash-based one on the way;

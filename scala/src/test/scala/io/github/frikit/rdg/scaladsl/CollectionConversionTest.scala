@@ -96,6 +96,29 @@ class CollectionConversionTest extends munit.FunSuite {
     assertEquals(read.asInstanceOf[Map[String, java.lang.Integer]].toList, byLabel.toList)
   }
 
+  test("a case class is read back with the references of its entries to its Set and Map intact") {
+    val node: Generator[Node] = () => new Node
+    val config = GeneratorConfig.builder().seed(3L).collectionSize(3, 3).objectOverride(classOf[Node], node).build()
+    val graph = rdg[Graph](using Rdg(config))
+    assert(graph.nodes.values.forall(_.index eq graph.nodes) && graph.members.forall(_.peers eq graph.members))
+
+    val bytes = new java.io.ByteArrayOutputStream()
+    val out = new java.io.ObjectOutputStream(bytes)
+    out.writeObject(graph)
+    out.close()
+    val read = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray)).readObject()
+    val restored = read.asInstanceOf[Graph]
+    assertEquals(restored.nodes.keys.toList, graph.nodes.keys.toList)
+    assertEquals((restored.nodes.size, restored.members.size), (3, 3))
+    assert(restored.nodes.values.forall(_.index eq restored.nodes), "the nodes of the Map point at the Map")
+    assert(restored.members.forall(_.peers eq restored.members), "the members of the Set point at the Set")
+    assertEquals(restored.nodes.getClass, graph.nodes.getClass)
+    assertEquals(restored.members.getClass, graph.members.getClass)
+    // What is derived from a collection that was read back is serializable again.
+    assertEquals((restored.members + new Node).size, 4)
+    assertEquals(restored.nodes.updated("added", new Node).keys.toList, graph.nodes.keys.toList :+ "added")
+  }
+
   test("a generated Map is a Map like any other, and what is derived from it keeps the order") {
     val config = GeneratorConfig.builder().seed(3L).collectionSize(6, 6).build()
     val byLabel = rdg[Labelled](using Rdg(config)).byLabel

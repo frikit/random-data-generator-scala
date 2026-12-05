@@ -239,6 +239,16 @@ object Tracked {
 }
 final case class Roster(members: Set[Tracked], seats: Map[Tracked, String])
 
+/** A node that points back at the collections that hold it, as the nodes of a graph do. */
+final class Node extends Serializable {
+  var index: Map[String, Node] = null
+  var peers: Set[Node] = null
+}
+final case class Graph(nodes: Map[String, Node], members: Set[Node]) {
+  nodes.values.foreach(_.index = nodes)
+  members.foreach(_.peers = members)
+}
+
 final case class Labelled(labels: Set[String], byLabel: Map[String, java.lang.Integer])
 final case class QuoteBook(quotes: Map[BigDecimal, String])
 final case class PriceSet(prices: Set[BigDecimal])

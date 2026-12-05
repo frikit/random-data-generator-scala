@@ -17,15 +17,32 @@ import scala.collection.{IterableFactory, IterableFactoryDefaults}
  * of a `VectorMap` gives a hash-ordered set as soon as an element is added or it is serialized. What is derived
  * from this set (`+`, `-`, `filter`, `map` and the like) is such a set again, and it prints as `Set(...)`.
  *
- * It is serialized as its elements in order, since a `VectorMap` is not serializable, and through a class of its
- * own: the standard library's proxy for a collection reads the collection's factory with the class loader of the
- * Scala library, which does not see this module where the two are loaded apart, as in the tests of an sbt build.
+ * It is serialized as itself, with its elements in order as a field, since a `VectorMap` is not serializable. No
+ * other object stands in for it in the stream, so an element that refers to the set it is in is read back with
+ * that reference. And it reads nothing itself: the index is built from the elements when the set is first used,
+ * so no element is hashed while the objects around it are still being read, and the classes of the elements are
+ * found as those of any field are, not through the class loader of this module.
  */
-private[scaladsl] final class OrderedSet[A] private (entries: VectorMap[A, Unit])
+@SerialVersionUID(1L)
+private[scaladsl] final class OrderedSet[A] private (@transient private var index: VectorMap[A, Unit])
     extends AbstractSet[A]
     with StrictOptimizedSetOps[A, OrderedSet, OrderedSet[A]]
     with IterableFactoryDefaults[A, OrderedSet]
     with Serializable {
+
+  /** The elements in order, in a set that was read from a stream; null in any other. */
+  private var elements: Array[AnyRef] = null
+
+  /** The index; built again by each thread that finds none, which gives the same one. */
+  private def entries: VectorMap[A, Unit] = {
+    if (index == null) index = VectorMap.from(elements.iterator.map(element => element.asInstanceOf[A] -> (())))
+    index
+  }
+
+  private def writeObject(out: java.io.ObjectOutputStream): Unit = {
+    out.putFields().put("elements", entries.keysIterator.toArray[Any])
+    out.writeFields()
+  }
 
   override def iterableFactory: IterableFactory[OrderedSet] = OrderedSet
   override def iterator: Iterator[A] = entries.keysIterator
@@ -36,8 +53,6 @@ private[scaladsl] final class OrderedSet[A] private (entries: VectorMap[A, Unit]
     if (entries.contains(element)) this else new OrderedSet(entries.updated(element, ()))
   override def excl(element: A): OrderedSet[A] =
     if (entries.contains(element)) new OrderedSet(entries.removed(element)) else this
-
-  private def writeReplace(): AnyRef = new OrderedSet.Serialized(entries.keysIterator.toArray[Any])
 }
 
 private[scaladsl] object OrderedSet extends IterableFactory[OrderedSet] {
@@ -52,11 +67,5 @@ private[scaladsl] object OrderedSet extends IterableFactory[OrderedSet] {
       elems = elems.incl(element)
       this
     }
-  }
-
-  /** The serialized form of an [[OrderedSet]]: its elements, in order. */
-  @SerialVersionUID(1L)
-  private final class Serialized(elements: Array[Any]) extends Serializable {
-    private def readResolve(): AnyRef = OrderedSet.from(elements)
   }
 }
