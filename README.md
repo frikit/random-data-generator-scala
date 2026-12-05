@@ -138,9 +138,10 @@ exact name (`-t`), MUnit by `"<suite>.<test>"`. MUnit's commands run the whole s
 could run another test, as for one of two tests of one name, which MUnit numbers by their order.
 
 A test that did not fail is not reported: not a cancelled or a pending ScalaTest test, nor an MUnit test that an
-assumption skips. A test that passed is reported when a teardown after it fails, since the teardown may have failed
-on the test's data: MUnit's `afterEach`, of the suite or of a fixture, and in ScalaTest the `afterEach` of a
-`BeforeAndAfterEach` that comes before `RdgSuite` (`with BeforeAndAfterEach with RdgSuite`).
+assumption skips, also when a teardown after it fails. A test that passed is reported when a teardown after it
+fails, since the teardown may have failed on the test's data: MUnit's `afterEach`, of the suite or of a fixture, and
+in ScalaTest the `afterEach` of a `BeforeAndAfterEach` that comes before `RdgSuite`
+(`with BeforeAndAfterEach with RdgSuite`).
 
 A helper outside the suite, such as a fixture builder in an object, sees the test's session only if it takes one:
 `def customer()(using Rdg): Customer = rdg[Customer]`. Without the `using` clause its `rdg` takes a new unseeded

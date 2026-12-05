@@ -35,8 +35,8 @@ import scala.util.control.NonFatal
  *   1. else a seed drawn at random for the test.
  *
  * When a test fails, `System.err` gets its seed and replay commands for sbt and Mill, which select that test alone. A
- * cancelled or a pending test is not reported. A test that passed is reported too when a teardown after it fails and
- * aborts the suite, if the trait of that teardown comes before this one: write
+ * cancelled or a pending test is not reported, also when a teardown after it fails. A test that passed is reported
+ * too when a teardown after it fails and aborts the suite, if the trait of that teardown comes before this one: write
  * `with BeforeAndAfterEach with RdgSuite`, not the other way round. Only the synchronous styles are
  * supported: the trait needs a `TestSuite`, so an async suite does not compile with it. A suite with a fixture
  * parameter (a `FixtureAny*` style) has the session only when its `withFixture(test: OneArgTest)` runs the test as
@@ -111,13 +111,17 @@ trait RdgSuite extends TestSuiteMixin { this: TestSuite =>
         val outcome =
           try withRdgSession(Rdg.seeded(seed.value))(super.withFixture(test))
           catch {
-            // A fixture cancels a test, or marks it pending, by throwing: that test has not failed.
-            case notRun @ (_: TestCanceledException | _: TestPendingException) => throw notRun
+            // A fixture cancels a test, or marks it pending, by throwing: that test has not failed, and a teardown
+            // that fails after it does not make it a failed test either.
+            case notRun @ (_: TestCanceledException | _: TestPendingException) =>
+              rdgUnreported.remove()
+              throw notRun
             case NonFatal(thrown) =>
               tell()
               throw thrown
           }
-        if (outcome.isFailed) tell()
+        // The seed stays for runTest only after a test that succeeded: a cancelled or a pending one has not failed.
+        if (outcome.isFailed) tell() else if (!outcome.isSucceeded) rdgUnreported.remove()
         outcome
     }
   }

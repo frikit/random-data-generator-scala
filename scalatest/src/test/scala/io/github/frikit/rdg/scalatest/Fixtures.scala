@@ -160,6 +160,17 @@ class TeardownFixture(body: () => Unit) extends EachBase with Reported {
   }
 }
 
+/** The same teardown after a test that a fixture mixin below RdgSuite cancels, or marks pending, by throwing. */
+@DoNotDiscover
+abstract class InterruptingEachBase extends EachBase with Interrupting
+
+@DoNotDiscover
+class InterruptedTeardownFixture(pends: Boolean) extends InterruptingEachBase with Reported {
+  def interrupt(): Nothing = if (pends) throw new org.scalatest.exceptions.TestPendingException else cancel("not here")
+  override def afterEach(): Unit = throw new IllegalStateException("simulated teardown failure")
+  test("generates") { rdg[Customer] }
+}
+
 /** A suite whose setup fails, so that its test never runs and generates nothing. */
 @DoNotDiscover
 class SetupFixture extends EachBase with Reported {

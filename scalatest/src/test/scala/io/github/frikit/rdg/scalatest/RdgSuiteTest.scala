@@ -157,6 +157,26 @@ class RdgSuiteTest extends AnyFunSuite {
     assert(suite.reports.size == 1, suite.reports.toString)
   }
 
+  test("a teardown that fails after a cancelled or a pending test is not reported: the test did not fail") {
+    val ignore: org.scalatest.Reporter = _ => ()
+    val endings = List[(String, () => Unit)](
+      "cancelled" -> (() => cancel("the database is not reachable")),
+      "pending" -> (() => { pending; () })
+    )
+    for ((ending, body) <- endings) {
+      val suite = new TeardownFixture(body)
+      val status = suite.run(None, org.scalatest.Args(ignore))
+      assert(status.unreportedException.map(_.getMessage) == Some("simulated teardown failure"))
+      assert(suite.seeds.size == 1 && suite.reports.toList == Nil, s"$ending: ${suite.reports}")
+    }
+    for (pends <- List(false, true)) {
+      val suite = new InterruptedTeardownFixture(pends)
+      val status = suite.run(None, org.scalatest.Args(ignore))
+      assert(status.unreportedException.map(_.getMessage) == Some("simulated teardown failure"))
+      assert(suite.reports.toList == Nil, s"a fixture that throws to ${if (pends) "mark pending" else "cancel"}")
+    }
+  }
+
   test("a teardown that throws out of runTest is reported, and a setup that fails before the test is not") {
     val ignore: org.scalatest.Reporter = _ => ()
     val thrown = new ThrownTeardownFixture()

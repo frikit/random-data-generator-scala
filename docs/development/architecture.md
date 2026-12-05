@@ -128,7 +128,8 @@ exception that a fixture below it throws, on `System.err`; a `TestCanceledExcept
 are not failures. `runTest` reports the seed of a test that did not fail when the status of `super.runTest` holds an
 exception that no event reported, or when it throws: that is a teardown, such as the `afterEach` of a
 `BeforeAndAfterEach` that comes before `RdgSuite`, which ScalaTest turns into an aborted suite. `withFixture` leaves
-the seed in `rdgUnreported` for it, and a report clears it, so a test is reported once. `rdgSession` reads the running test's session and fails outside a test and on any other
+the seed in `rdgUnreported` for it after a test that succeeded only, not after a cancelled or a pending one,
+returned as an outcome or thrown, and a report clears it, so a test is reported once. `rdgSession` reads the running test's session and fails outside a test and on any other
 thread; the session must not be inheritable, or a worker thread a test starts would keep it for later tests (see
 [determinism](determinism-and-compatibility.md#how-the-test-integrations-seed-a-test));
 `protected inline given rdgGivenSession: Rdg = rdgSession` makes it the given `Rdg` of the suite, read anew at every
