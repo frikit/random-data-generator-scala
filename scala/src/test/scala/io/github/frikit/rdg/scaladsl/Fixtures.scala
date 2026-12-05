@@ -287,6 +287,10 @@ final case class Nullable(label: String)
 final case class NullDefault(label: String = null, note: Option[String] = null)
 final case class Optionals(first: Option[String], second: Option[Address])
 
+/** An Option as a parameter and inside a collection, one level below the root. */
+final case class OptionMix(direct: Option[Address], items: List[Option[Address]])
+final case class OptionMixHolder(mix: OptionMix)
+
 object Outer {
   final case class Nested(label: String, size: Int = 7)
 }

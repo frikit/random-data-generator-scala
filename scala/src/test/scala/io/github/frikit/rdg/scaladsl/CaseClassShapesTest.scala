@@ -151,6 +151,24 @@ class CaseClassShapesTest extends munit.FunSuite {
     assert(values.forall(value => value.first.isDefined && value.second.isDefined))
   }
 
+  test("an Option whose case class would be nested deeper than objectMaxDepth is None, at any place") {
+    def mixes(tune: GeneratorConfig.Builder => GeneratorConfig.Builder): List[OptionMix] = {
+      val config = tune(GeneratorConfig.builder().seed(3L).collectionSize(2, 2)).build()
+      rdgList[OptionMixHolder](20)(using Rdg(config)).map(_.mix)
+    }
+    assert(mixes(identity).forall(mix => mix.direct.isDefined && mix.items.forall(_.isDefined)))
+    // The holder is at depth 0 and the mix at 1, so the Address inside an Option would be at 2.
+    assertEquals(mixes(_.objectMaxDepth(1)).distinct, List(OptionMix(None, List(None, None))))
+  }
+
+  test("objectOptionalEmptyProbability empties an Option parameter, not an Option inside a collection") {
+    val config =
+      GeneratorConfig.builder().seed(3L).collectionSize(2, 2).objectOptionalEmptyProbability(1.0).build()
+    val mixes = rdgList[OptionMixHolder](20)(using Rdg(config)).map(_.mix)
+    assert(mixes.forall(_.direct.isEmpty), mixes.toString)
+    assert(mixes.forall(mix => mix.items.size == 2 && mix.items.forall(_.isDefined)), mixes.toString)
+  }
+
   test("a later parameter of a primitive or an array type that is no field is generated") {
     val values = rdgList[LaterPlain](20)(using Rdg.seeded(6L))
     assert(values.map(_.total).distinct.size > 1, values.map(_.total).toString)

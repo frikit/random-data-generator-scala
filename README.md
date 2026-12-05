@@ -170,8 +170,10 @@ These shapes fail with a message that names the limit and the way out, unless th
   `Object` in the class file. Declare `Option[java.lang.Integer]`, or give the field an override. Compile-time types
   (a `Mirror`) are an open item before 1.0.
 - **`Option` content loses its name semantics**: `email: Option[String]` gets a random string, not an email address.
-  Emptiness follows `objectOptionalEmptyProbability`, which is 0 unless you set it, so every `Option` is a `Some` by
-  default; `objectNullProbability` never makes an `Option` `None`.
+  An `Option` parameter is empty as often as `objectOptionalEmptyProbability` says, which is 0 unless you set it, so
+  it is a `Some` by default; the setting does not reach an `Option` inside a collection, which is a `Some` whatever
+  it says. At either place an `Option` is `None` when core gives null for its content, as it does for a case class
+  that would be nested deeper than `objectMaxDepth`. `objectNullProbability` never makes an `Option` `None`.
 - **An opaque type is its underlying type** in the class file. `code: Code` over a `String` gets what a `String`
   parameter of that name gets, and the checks of the opaque type's constructor (`Code.apply`) are not run. Give the
   field an override where the type validates: `objectOverride(classOf[Coupon], "code", generator)`.
@@ -180,9 +182,9 @@ These shapes fail with a message that names the limit and the way out, unless th
   `java.time.Duration`, which core generates, or register a type override for `FiniteDuration`.
 - **No generated nulls.** A null for a parameter that is not an `Option`, or for an element of a mapped collection,
   fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option`, as a parameter or
-  inside a collection, it is `None`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels by default); raise it for
-  deeper case classes. Two values are yours and are passed as they are: a parameter's default, `= null` included,
-  and what the value of a field override holds, such as a `List` with a null element.
+  inside a collection, it is `None`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels
+  by default); raise it for deeper case classes. Two values are yours and are passed as they are: a parameter's
+  default, `= null` included, and what the value of a field override holds, such as a `List` with a null element.
 - **Not supported:** generic case classes (`Box[T]`), also where the type parameter is inside a Java collection or
   an array (`Kennel[A <: Animal](pack: java.util.List[A])`), tuples and `Either` as parameters, Scala 3 `enum`s and
   their cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates as a parameter; for
