@@ -132,6 +132,45 @@ class FutureFixture(options: Options) extends Fixture(options) {
   }
 }
 
+/** An assumption that fails inside a Future that the test waits for: MUnit unwraps it and skips the test. */
+class WrappedSkipFixture(options: Options) extends Fixture(options) {
+  test("skipped") {
+    record()
+    throw new java.util.concurrent.ExecutionException(new org.junit.AssumptionViolatedException("not here"))
+  }
+}
+
+/** A suite whose teardown fails: after a test that passed, after one that failed, and after one that was skipped. */
+class TeardownFixture(options: Options, body: () => Unit) extends Fixture(options) {
+  override def afterEach(context: AfterEach): Unit = throw new IllegalStateException("simulated teardown failure")
+  test("generates, then its teardown fails") {
+    record()
+    body()
+  }
+}
+
+/**
+ * Two tests, one of whose names ends with the other's: a replay must select the failing one only. MUnit's test
+ * framework creates the suite through the constructor without parameters, where no test fails.
+ */
+class SiblingNamesFixture(fails: Boolean) extends Fixture(Options()) {
+  def this() = this(fails = false)
+  test("adds") {
+    record()
+    if (fails) fail("simulated")
+  }
+  test("v2.adds") {
+    record()
+  }
+}
+
+/** The same suite as a nested class, whose name holds a `$`. */
+object Nested {
+  class SiblingNamesFixture(fails: Boolean) extends io.github.frikit.rdg.munitsupport.SiblingNamesFixture(fails) {
+    def this() = this(fails = false)
+  }
+}
+
 /** A test transform before RdgSuite's that throws instead of returning a Future. */
 class ThrowingFixture(options: Options) extends Fixture(options) {
   override def munitTestTransforms: List[TestTransform] =

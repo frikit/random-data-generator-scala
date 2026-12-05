@@ -8,6 +8,7 @@ package io.github.frikit.rdg.munitsupport
 
 import io.github.frikit.rdg.scaladsl.Rdg
 
+import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.Future
 import scala.util.control.NonFatal
 
@@ -32,7 +33,9 @@ import scala.util.control.NonFatal
  *   1. else [[rdgSeed]], the suite's pin;
  *   1. else a seed drawn at random for the test.
  *
- * When a test fails, `System.err` gets its seed and replay commands for sbt and Mill. The session exists while the
+ * When a test fails, or passes and a teardown after it (`afterEach`, of the suite or of a fixture) fails,
+ * `System.err` gets its seed and replay commands for sbt and Mill, which select that test alone. A test that an
+ * assumption skips is not reported. The session exists while the
  * test body runs, on the test's thread only: a test that returns a `Future` sees it only in its synchronous part,
  * though a failed `Future` is reported. In an `IO`, a `Future` or another thread the test starts, read it on the
  * test's thread first (`val session = rdgSession`) and pass it with `using session`. The setup of a `FunFixture` runs in the test body and sees it; in the suite body,
@@ -91,29 +94,40 @@ trait RdgSuite extends munit.FunSuite {
       ),
       rdgSeed
     )
+    // The first failure decides, and is the only one looked at: the test's own, or else its teardown's.
+    val decided = new AtomicBoolean(false)
+    def failed(failure: Throwable): Unit =
+      if (decided.compareAndSet(false, true)) reportFailure(failure, test.name, seed)
     val result: Future[Any] =
       try withRdgSession(Rdg.seeded(seed.value))(test.body())
       catch {
         case NonFatal(thrown) =>
-          reportFailure(thrown, test.name, seed)
+          failed(thrown)
           throw thrown
       }
-    result.transform { attempt =>
-      attempt.failed.foreach(reportFailure(_, test.name, seed))
-      attempt
-    }(munitExecutionContext)
+    // MUnit runs afterEach in what it chains to the body's Future, and fails the test when a teardown fails. No hook
+    // of the suite sees that, so the Future that the runner gets watches the two steps the runner derives from it:
+    // the body's outcome, then the teardown's.
+    WatchedFuture.watch(result, steps = 3, failed)(munitExecutionContext)
   }
 
-  /** Reports a failure; a test that an assumption skips has not failed. */
-  private def reportFailure(failure: Throwable, test: String, seed: RdgTestSeeds.Seed): Unit = failure match {
-    case _: org.junit.internal.AssumptionViolatedException => ()
-    case _ => rdgReport(report(test, seed))
-  }
+  /**
+   * Reports a failure, unless it is what MUnit takes as a skipped test: a failed assumption, also as the cause of
+   * an exception that MUnit unwraps.
+   */
+  private def reportFailure(failure: Throwable, test: String, seed: RdgTestSeeds.Seed): Unit =
+    munit.Exceptions.rootCause(failure) match {
+      case _: org.junit.internal.AssumptionViolatedException => ()
+      case _ => rdgReport(report(test, seed))
+    }
 
   private def report(test: String, seed: RdgTestSeeds.Seed): String = {
     val suite = getClass.getName
-    // MUnit selects a test by a glob over <suite>.<test>; testOnly has already selected the suite.
-    val arguments = RdgTestSeeds.quoted(s"*.$test").map(name => s"$name ").getOrElse("") +
+    // MUnit selects a test by a glob that has to match all of <suite>.<test>, with * as its one wildcard. The whole
+    // name selects this test alone; a * in the test's own name stays a wildcard, and matches the name too. The name
+    // of a nested or an anonymous class holds $, which the quotes cannot hold: the wildcard stands for it.
+    val selector = s"${suite.replace('$', '*')}.$test"
+    val arguments = RdgTestSeeds.quoted(selector).map(name => s"$name ").getOrElse("") +
       s"-D${RdgSuite.SeedSetting}=${seed.value}"
     val millModule = RdgTestSeeds.millTestModule(rdgEnvironment, rdgSystemProperty("user.dir").getOrElse(""))
     RdgTestSeeds.failureReport(

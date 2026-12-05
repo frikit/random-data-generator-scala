@@ -9,8 +9,8 @@ values.
 | Where | Framework | Runs | Purpose |
 | --- | --- | --- | --- |
 | `scala/src/test` | MUnit (Scala), three Java fixtures | `sbt scala/test` | Sessions, the `Generator` syntax, the adapter, its limits, and pinned seeded values. |
-| `scalatest/src/test` | ScalaTest `AnyFunSuite` | `sbt scalatest/test` | `RdgSuite` for ScalaTest: seed precedence, the report, replay, the session per test, and the seed contract. |
-| `munit/src/test` | MUnit | `sbt munit/test` | `RdgSuite` for MUnit, the same contract, failed `Future`s and skipped tests. |
+| `scalatest/src/test` | ScalaTest `AnyFunSuite` | `sbt scalatest/test` | `RdgSuite` for ScalaTest: seed precedence, the report and which tests get one, replay, the session per test, and the seed contract. |
+| `munit/src/test` | MUnit | `sbt munit/test` | `RdgSuite` for MUnit, the same contract, failed `Future`s, skipped tests and failed teardowns. |
 | `examples/` | each project's own | `scripts/verify_examples_local.sh` | Standalone sbt and Mill consumers against the modules published into `.rdg-local-repo/`, and one run of each printed replay command. |
 
 The test integrations are tested by running fixture suites inside a test: ScalaTest fixtures through `Suite.run`

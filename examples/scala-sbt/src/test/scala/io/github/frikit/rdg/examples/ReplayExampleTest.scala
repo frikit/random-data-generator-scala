@@ -15,7 +15,7 @@ import scala.collection.mutable.ListBuffer
  */
 class ReplayExampleTest extends AnyFunSuite {
 
-  private val SbtReplay = """Replay with sbt: sbt 'testOnly (\S+) -- -z "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)'""".r
+  private val SbtReplay = """Replay with sbt: sbt 'testOnly (\S+) -- -t "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)'""".r
 
   test("the printed sbt replay command reproduces the failing data") {
     val (first, printed) = run(Map.empty)

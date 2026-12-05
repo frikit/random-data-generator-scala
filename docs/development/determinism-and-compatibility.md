@@ -73,6 +73,10 @@ with an inheritable session it would give the next tests the first one's seed wi
 `RdgSuiteTest` of each module checks that such a worker sees no session. Unlike the
 JUnit extension, the integrations take no recipe yet; that comes later and would add a setting, not change these.
 
+The seed is reported when the test generated in a session and did not pass: it failed, or a teardown after it failed
+(MUnit's `afterEach`; in ScalaTest what runs after the test in `runTest` below `RdgSuite`). A cancelled, pending or
+skipped test is not reported, and each test is reported once. The replay commands select the test alone.
+
 ## How seeded output changes by accident
 
 - **One more setting.** A builder call that `Rdg.seeded` or the test integrations add for everyone changes the values

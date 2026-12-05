@@ -108,6 +108,106 @@ class ThrowingFixture extends ExplodingBase with RdgSuite {
   test("throws") {}
 }
 
+/** An RdgSuite that keeps its reports, for a suite whose other traits have to come before RdgSuite. */
+trait Reported extends RdgSuite { this: org.scalatest.TestSuite =>
+  val reports = ListBuffer.empty[String]
+  override private[scalatest] def rdgReport(report: String): Unit = reports += report
+}
+
+/** Tests that end without having failed: cancelled and pending ones. */
+@DoNotDiscover
+class NotRunFixture extends Fixture() {
+  test("cancelled") {
+    record()
+    cancel("the database is not reachable")
+  }
+  test("pending") {
+    record()
+    pending
+  }
+}
+
+/** A fixture mixin below RdgSuite that runs the test and then cancels it, or marks it pending, by throwing. */
+trait Interrupting extends org.scalatest.TestSuiteMixin { this: org.scalatest.TestSuite =>
+  def interrupt(): Nothing
+  abstract override def withFixture(test: NoArgTest): org.scalatest.Outcome = {
+    super.withFixture(test)
+    interrupt()
+  }
+}
+
+@DoNotDiscover
+abstract class InterruptingBase extends AnyFunSuite with Interrupting
+
+@DoNotDiscover
+class InterruptedFixture(pends: Boolean) extends InterruptingBase with Reported {
+  def interrupt(): Nothing = if (pends) throw new org.scalatest.exceptions.TestPendingException else cancel("not here")
+  test("generates") { rdg[Customer] }
+}
+
+@DoNotDiscover
+abstract class EachBase extends AnyFunSuite with org.scalatest.BeforeAndAfterEach
+
+/** A suite whose teardown fails after its test; RdgSuite comes after BeforeAndAfterEach, so it sees the teardown. */
+@DoNotDiscover
+class TeardownFixture(body: () => Unit) extends EachBase with Reported {
+  val seeds = ListBuffer.empty[Long]
+  override def afterEach(): Unit = throw new IllegalStateException("simulated teardown failure")
+  test("generates, then its teardown fails") {
+    seeds += rdgSession.config.getSeed.getAsLong
+    rdg[Customer]
+    body()
+  }
+}
+
+/** A suite whose setup fails, so that its test never runs and generates nothing. */
+@DoNotDiscover
+class SetupFixture extends EachBase with Reported {
+  override def beforeEach(): Unit = throw new IllegalStateException("simulated setup failure")
+  test("never runs") { rdg[Customer] }
+}
+
+/** A trait below RdgSuite whose runTest throws after the test, as a teardown written by hand may. */
+trait TearingDown extends org.scalatest.TestSuiteMixin { this: org.scalatest.TestSuite =>
+  abstract override protected def runTest(testName: String, args: Args): org.scalatest.Status = {
+    super.runTest(testName, args)
+    throw new IllegalStateException("simulated teardown failure")
+  }
+}
+
+@DoNotDiscover
+abstract class TearingDownBase extends AnyFunSuite with TearingDown
+
+@DoNotDiscover
+class ThrownTeardownFixture extends TearingDownBase with Reported {
+  test("generates") { rdg[Customer] }
+}
+
+/** A reporter that ScalaTest's runner creates by name; it keeps the names of the tests that started. */
+class SelectedTests extends Reporter {
+  def apply(event: Event): Unit = event match {
+    case starting: org.scalatest.events.TestStarting => SelectedTests.names += starting.testName
+    case _ => ()
+  }
+}
+
+object SelectedTests {
+  val names = ListBuffer.empty[String]
+}
+
+/** Two tests, one of whose names holds the other's: a replay must select the failing one only. */
+@DoNotDiscover
+class SiblingNamesFixture(fails: Boolean) extends Fixture() {
+  def this() = this(fails = false)
+  test("adds") {
+    record()
+    if (fails) fail("simulated")
+  }
+  test("adds twice") {
+    record()
+  }
+}
+
 @DoNotDiscover
 class TwoTestsFixture(pin: Option[Long] = None) extends Fixture(pin = pin) {
   val inlineSessions = ListBuffer.empty[Rdg]

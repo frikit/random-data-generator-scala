@@ -28,10 +28,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `io.github.frikit:random-data-generator-scalatest_3`, a new module: `RdgSuite`, which gives each test of a
   synchronous ScalaTest suite its own session, seeded by `rdg.scalatest.seed` (config map, system property, or
   `RDG_SCALATEST_SEED`), else the suite's `rdgSeed`, else a random seed, and prints the seed and sbt and Mill replay
-  commands when the test fails. The session is on the test's thread only: in an `IO`, a `Future` or a thread the test
+  commands, which select that test alone (`-t`), when the test fails, or when it passed and a teardown that runs
+  after it below `RdgSuite`, such as the `afterEach` of a `BeforeAndAfterEach` mixed in before it, fails. A cancelled
+  or a pending test is not reported. The session is on the test's thread only: in an `IO`, a `Future` or a thread the test
   starts, `rdgSession` fails and a session read on the test's thread is passed in with `using`.
 - `io.github.frikit:random-data-generator-munit_3`, a new module: the same `RdgSuite` for MUnit's `FunSuite`, seeded
-  by `rdg.munit.seed` (system property, or `RDG_MUNIT_SEED`).
+  by `rdg.munit.seed` (system property, or `RDG_MUNIT_SEED`). Its replay commands select the test as
+  `"<suite>.<test>"`; a test whose `afterEach` fails after it passed is reported, and one that an assumption skips
+  is not.
 - The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), whose
   changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
   kRandom, which random-data-generator continues, had no Scala module, so these modules have no predecessor.

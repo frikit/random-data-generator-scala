@@ -122,13 +122,19 @@ replay it:
 
 ```text
 random-data-generator: test 'rejects a duplicate customer' of demo.CheckoutSpec failed with seed 8504434773308442864. Override rdgSeed with Some(8504434773308442864L) in the suite to pin it in source.
-Replay with sbt: sbt 'testOnly demo.CheckoutSpec -- -z "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864'
-Replay with Mill: mill app.test.testOnly 'demo.CheckoutSpec' -- -z "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864
+Replay with sbt: sbt 'testOnly demo.CheckoutSpec -- -t "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864'
+Replay with Mill: mill app.test.testOnly 'demo.CheckoutSpec' -- -t "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864
 ```
 
 The replay setting is `rdg.scalatest.seed` (ScalaTest's config map, then the system property, then
 `RDG_SCALATEST_SEED`) or `rdg.munit.seed` (the system property, then `RDG_MUNIT_SEED`). Both printed commands pass it
-as a framework argument, which reaches a forked test JVM too.
+as a framework argument, which reaches a forked test JVM too, and select the failing test alone: ScalaTest by its
+exact name (`-t`), MUnit by `"<suite>.<test>"`.
+
+A test that did not fail is not reported: not a cancelled or a pending ScalaTest test, nor an MUnit test that an
+assumption skips. A test that passed is reported when a teardown after it fails, since the teardown may have failed
+on the test's data: MUnit's `afterEach`, of the suite or of a fixture, and in ScalaTest the `afterEach` of a
+`BeforeAndAfterEach` that comes before `RdgSuite` (`with BeforeAndAfterEach with RdgSuite`).
 
 A helper outside the suite, such as a fixture builder in an object, sees the test's session only if it takes one:
 `def customer()(using Rdg): Customer = rdg[Customer]`. Without the `using` clause its `rdg` takes a new unseeded
@@ -197,7 +203,9 @@ These shapes fail with a message that names the limit and the way out, unless th
   the test's thread only, so in an `IO`, a `Future` or a thread the test starts `rdgSession` fails, and a session read
   on the test's thread is passed in (`val session = rdgSession`, then `rdg[A](using session)`); a seed only, no
   core recipe yet; a test name with a quote, backslash, `$` or backtick makes the replay command select the whole
-  suite; the Mill line names the test module only when it runs under Mill with a plain module path (it reads Mill's
+  suite, and in MUnit's a `*` in the test's name is a wildcard, as is each `$` of a nested suite's class name; in ScalaTest, the teardown of a trait that comes
+  after `RdgSuite` in the `with` list runs out of its sight, so when it fails the suite aborts without the seed; the
+  Mill line names the test module only when it runs under Mill with a plain module path (it reads Mill's
   sandbox directory, `out/<module>/<task>.dest/sandbox`).
 
 ## Build and verify locally

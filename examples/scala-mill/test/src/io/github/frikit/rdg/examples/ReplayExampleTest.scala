@@ -20,7 +20,8 @@ class ReplayExampleTest extends munit.FunSuite {
     assertEquals(first.failures, 1)
     val MillReplay(module, suite, selector, seed) = MillReplay.findFirstIn(printed).getOrElse(fail(printed)): @unchecked
     assertEquals(module, "app.test", "Mill runs this suite in app.test")
-    assertEquals(selector, "*.rejects a duplicate customer")
+    // The fixture is an anonymous class: MUnit's wildcard stands for each $ of its name.
+    assertEquals(selector, s"${suite.replace('$', '*')}.rejects a duplicate customer")
 
     // -Drdg.munit.seed=<seed> after -- becomes this system property in the test JVM.
     val (replayed, _) = run(Some(seed))

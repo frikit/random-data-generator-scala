@@ -115,8 +115,12 @@ package.
 `scalatest/src/main/scala/io/github/frikit/rdg/scalatest/RdgSuite.scala`: `trait RdgSuite extends TestSuiteMixin`
 with the self-type `TestSuite`, so only synchronous suites can mix it in. `withFixture(NoArgTest)` resolves the seed
 (config map entry, system property, environment variable, then `rdgSeed`, then random), runs the test with
-`Rdg.seeded(seed)` set in a plain `ThreadLocal` and restored after it, and reports a `Failed` outcome, or an exception that a fixture below it
-throws, on `System.err`. `rdgSession` reads the running test's session and fails outside a test and on any other
+`Rdg.seeded(seed)` set in a plain `ThreadLocal` and restored after it, and reports a `Failed` outcome, or an
+exception that a fixture below it throws, on `System.err`; a `TestCanceledException` and a `TestPendingException`
+are not failures. `runTest` reports the seed of a test that did not fail when the status of `super.runTest` holds an
+exception that no event reported, or when it throws: that is a teardown, such as the `afterEach` of a
+`BeforeAndAfterEach` that comes before `RdgSuite`, which ScalaTest turns into an aborted suite. `withFixture` leaves
+the seed in `rdgUnreported` for it, and a report clears it, so a test is reported once. `rdgSession` reads the running test's session and fails outside a test and on any other
 thread; the session must not be inheritable, or a worker thread a test starts would keep it for later tests (see
 [determinism](determinism-and-compatibility.md#how-the-test-integrations-seed-a-test));
 `protected inline given rdgGivenSession: Rdg = rdgSession` makes it the given `Rdg` of the suite, read anew at every
@@ -131,7 +135,12 @@ object in its own package; keep the two the same, and change both when you chang
 `munit/src/main/scala/io/github/frikit/rdg/munitsupport/RdgSuite.scala`: `trait RdgSuite extends munit.FunSuite`. It
 appends a `TestTransform` to `munitTestTransforms` that resolves the seed (system property, environment variable,
 `rdgSeed`, random), runs the test body with the session in the same plain `ThreadLocal`, and reports a failed test, a failed
-`Future` included, but not one that an assumption skips. MUnit runs a synchronous body on the calling thread (its
+`Future` included, but not one that an assumption skips (`munit.Exceptions.rootCause`, as MUnit's runner reads it).
+MUnit runs `afterEach` in what it chains to the body's `Future` and no hook of the suite learns how that went, so the
+body returns a `WatchedFuture`: it is the body's `Future`, and it calls back with the failure of the two `Future`s
+that MUnit's runner derives from it (`MUnitRunner.runTestBody`: the body's outcome, then the teardown's). The first
+failure decides, so a test is reported once. If a later MUnit chained the teardown otherwise, the teardown's report
+would be lost and `RdgSuiteTest` would fail. MUnit runs a synchronous body on the calling thread (its
 execution context is parasitic), so the session is visible there. Its `inline given` and seams are those of the
 ScalaTest trait, and its `RdgTestSeeds.scala`, `private[munitsupport]`, is the ScalaTest module's.
 
@@ -159,5 +168,8 @@ ScalaTest trait, and its `RdgTestSeeds.scala`, `private[munitsupport]`, is the S
   that core builds as a root value (depth 0), so a field override that generates a value while another is being
   built is not refused for the outer value's classes. An override that calls core's `ObjectGenerator` directly for a
   root that is not a case class is the case the adapter cannot tell from a nested bean. `objectMaxDepth` does stop a case class nested deeper than it without recursion, with null.
-- The replay command's MUnit selector is `"*.<test>"`: MUnit globs over `<suite>.<test>`, and `testOnly` has already
-  selected the suite.
+- The replay command's MUnit selector is `"<suite>.<test>"`: MUnit's glob has to match all of `<suite>.<test>`, so
+  `"*.<test>"` would also take a test whose name ends with a dot and this name. A `$` of the suite's class name is
+  written as `*`, since the command's quotes cannot hold it. ScalaTest's is `-t "<test>"`, the
+  exact name; `-z` takes every test whose name holds the text. `RdgSuiteTest` of each module runs the printed
+  selector through the framework's own runner.

@@ -18,9 +18,9 @@ import scala.jdk.CollectionConverters.*
 class RdgSuiteTest extends AnyFunSuite {
 
   private val SeedLine =
-    """Replay with sbt: sbt 'testOnly ([\w.$]+) -- -z "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)'""".r
+    """Replay with sbt: sbt 'testOnly ([\w.$]+) -- -t "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)'""".r
   private val MillLine =
-    """Replay with Mill: mill (\S+)\.testOnly '([\w.$]+)' -- -z "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)""".r
+    """Replay with Mill: mill (\S+)\.testOnly '([\w.$]+)' -- -t "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)""".r
 
   test("an unpinned failing test prints its seed and replay commands that reproduce its data") {
     val first = Fixture.run(new FailingFixture())
@@ -126,6 +126,65 @@ class RdgSuiteTest extends AnyFunSuite {
     val ignore: org.scalatest.Reporter = _ => ()
     suite.run(None, org.scalatest.Args(ignore))
     assert(suite.reports.size == 1 && suite.reports.head.contains("test 'throws'"), suite.reports.toString)
+  }
+
+  test("a cancelled or a pending test has not failed, and is not reported") {
+    val run = Fixture.run(new NotRunFixture())
+    assert(run.values.size == 2 && run.failed == 0)
+    assert(run.reports == Nil)
+    for (pends <- List(false, true)) {
+      val suite = new InterruptedFixture(pends)
+      val ignore: org.scalatest.Reporter = _ => ()
+      suite.run(None, org.scalatest.Args(ignore))
+      assert(suite.reports.toList == Nil, s"a fixture that throws to ${if (pends) "mark pending" else "cancel"}")
+    }
+  }
+
+  test("a teardown that fails after a test that passed is reported with the test's seed") {
+    val suite = new TeardownFixture(() => ())
+    val ignore: org.scalatest.Reporter = _ => ()
+    val status = suite.run(None, org.scalatest.Args(ignore))
+    assert(status.unreportedException.map(_.getMessage) == Some("simulated teardown failure"))
+    assert(suite.reports.size == 1, suite.reports.toString)
+    assert(suite.reports.head.contains("test 'generates, then its teardown fails'"), suite.reports.head)
+    assert(suite.reports.head.contains(s"failed with seed ${suite.seeds.head}."), suite.reports.head)
+  }
+
+  test("a test that fails and whose teardown fails too is reported once") {
+    val suite = new TeardownFixture(() => fail("simulated"))
+    val ignore: org.scalatest.Reporter = _ => ()
+    suite.run(None, org.scalatest.Args(ignore))
+    assert(suite.reports.size == 1, suite.reports.toString)
+  }
+
+  test("a teardown that throws out of runTest is reported, and a setup that fails before the test is not") {
+    val ignore: org.scalatest.Reporter = _ => ()
+    val thrown = new ThrownTeardownFixture()
+    intercept[IllegalStateException](thrown.run(None, org.scalatest.Args(ignore)))
+    assert(thrown.reports.size == 1 && thrown.reports.head.contains("test 'generates'"), thrown.reports.toString)
+    val setup = new SetupFixture()
+    val failure = intercept[IllegalStateException](setup.run(None, org.scalatest.Args(ignore)))
+    assert(failure.getMessage == "simulated setup failure")
+    assert(setup.reports.toList == Nil, "the test generated nothing")
+  }
+
+  /** The names of the tests that ScalaTest's runner starts for these arguments, those after `--` in sbt and Mill. */
+  private def selectedBy(suite: Class[?], arguments: String*): List[String] = SelectedTests.synchronized {
+    SelectedTests.names.clear()
+    org.scalatest.tools.Runner.run(Array("-s", suite.getName) ++ arguments ++
+      Array("-C", classOf[SelectedTests].getName))
+    SelectedTests.names.toList
+  }
+
+  test("the replay command selects the failing test only, also when another test's name holds its name") {
+    val report = Fixture.run(new SiblingNamesFixture(fails = true)).reports.head
+    val SeedLine(_, test, _) = SeedLine.findFirstIn(report).getOrElse(fail(report)): @unchecked
+    assert(test == "adds")
+    assert(selectedBy(classOf[SiblingNamesFixture], "-t", test) == List("adds"))
+    assert(
+      selectedBy(classOf[SiblingNamesFixture], "-z", test).size == 2,
+      "-z takes each test whose name holds the text"
+    )
   }
 
   test("async suites do not compile with RdgSuite") {

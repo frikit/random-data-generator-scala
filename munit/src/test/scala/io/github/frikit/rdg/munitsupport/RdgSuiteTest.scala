@@ -31,7 +31,7 @@ class RdgSuiteTest extends munit.FunSuite {
     assert(report.contains("Override rdgSeed with Some("), report)
     val SbtLine(suite, selector, seed) = SbtLine.findFirstIn(report).getOrElse(fail(report)): @unchecked
     assertEquals(suite, suiteName)
-    assertEquals(selector, "*.rejects a duplicate customer")
+    assertEquals(selector, s"$suiteName.rejects a duplicate customer")
     assertEquals(seed.toLong, first.seeds.head)
     val MillLine(module, millSuite, millSelector, millSeed) =
       MillLine.findFirstIn(report).getOrElse(fail(report)): @unchecked
@@ -131,6 +131,107 @@ class RdgSuiteTest extends munit.FunSuite {
     val run = Fixture.run(new SkippedFixture(Options()))
     assertEquals(run.values.size, 1)
     assertEquals(run.reports, Nil)
+  }
+
+  test("an assumption that MUnit unwraps from the failure skips the test, which is not reported") {
+    val run = Fixture.run(new WrappedSkipFixture(Options()))
+    assertEquals((run.values.size, run.failures, run.reports), (1, Nil, Nil))
+  }
+
+  test("a teardown that fails after a test that passed is reported with the test's seed") {
+    val run = Fixture.run(new TeardownFixture(Options(), () => ()))
+    assertEquals(run.failures.size, 1, "MUnit fails the test for its teardown")
+    assertEquals(run.reports.size, 1)
+    assert(run.reports.head.contains("test 'generates, then its teardown fails'"), run.reports.head)
+    assert(run.reports.head.contains(s"failed with seed ${run.seeds.head}."), run.reports.head)
+  }
+
+  test("a test that fails and whose teardown fails too is reported once, and a skipped one is not") {
+    val failing = Fixture.run(new TeardownFixture(Options(), () => throw new IllegalStateException("simulated")))
+    assertEquals((failing.failures.size, failing.reports.size), (1, 1))
+    val skipped = Fixture.run(new TeardownFixture(Options(), () => munit.Assertions.assume(false, "not here")))
+    assertEquals((skipped.values.size, skipped.failures, skipped.reports), (1, Nil, Nil))
+  }
+
+  /** The names of the tests that MUnit's test framework runs for these arguments after `--`. */
+  private def selectedBy(suite: Class[?], arguments: String*): List[String] = {
+    val framework = new munit.Framework
+    val runner = framework.runner(arguments.toArray, Array.empty, getClass.getClassLoader)
+    val names = scala.collection.mutable.ListBuffer.empty[String]
+    val handler: sbt.testing.EventHandler = event =>
+      event.selector match {
+        case test: sbt.testing.TestSelector => names += test.testName
+        case _ => ()
+      }
+    val task =
+      new sbt.testing.TaskDef(suite.getName, framework.munitFingerprint, false, Array(new sbt.testing.SuiteSelector))
+    try runner.tasks(Array(task)).foreach(_.execute(handler, Array.empty))
+    finally runner.done()
+    names.toList
+  }
+
+  test("the replay command selects the failing test only, also when another test's name ends with its name") {
+    val report = Fixture.run(new SiblingNamesFixture(fails = true)).reports.head
+    val SbtLine(suite, selector, _) = SbtLine.findFirstIn(report).getOrElse(fail(report)): @unchecked
+    assertEquals(selector, s"${classOf[SiblingNamesFixture].getName}.adds")
+    assertEquals(selectedBy(classOf[SiblingNamesFixture], selector), List(selector))
+    assertEquals(selectedBy(classOf[SiblingNamesFixture], "*.adds").size, 2, "a glob over the test's name takes both")
+
+    // A nested class has a $ in its name, which the quotes of the command cannot hold: the wildcard stands for it.
+    val nested = classOf[Nested.SiblingNamesFixture]
+    val nestedReport = Fixture.run(new Nested.SiblingNamesFixture(fails = true)).reports.head
+    val SbtLine(_, nestedSelector, _) = SbtLine.findFirstIn(nestedReport).getOrElse(fail(nestedReport)): @unchecked
+    assertEquals(nestedSelector, "io.github.frikit.rdg.munitsupport.Nested*SiblingNamesFixture.adds")
+    assertEquals(selectedBy(nested, nestedSelector), List(s"${nested.getName}.adds"))
+  }
+
+  test("a watched Future is its underlying one, and tells of a failure for as many steps as it is given") {
+    import scala.concurrent.duration.DurationInt
+    import scala.concurrent.{Await, BlockContext, CanAwait, ExecutionContext, Future, Promise}
+    given ExecutionContext = ExecutionContext.parasitic
+    val seen = scala.collection.mutable.ListBuffer.empty[String]
+    def watch[T](future: Future[T], steps: Int): Future[T] =
+      WatchedFuture.watch(future, steps, failure => seen += failure.getMessage)
+
+    val promise = Promise[Int]()
+    val pending = watch(promise.future, steps = 2)
+    assert(!pending.isCompleted && pending.value.isEmpty)
+    var completed = Option.empty[Int]
+    pending.onComplete(attempt => completed = attempt.toOption)
+    promise.success(1)
+    assertEquals((pending.isCompleted, pending.value.flatMap(_.toOption), completed), (true, Some(1), Some(1)))
+    assertEquals(Await.result(pending, 1.second), 1)
+
+    // Await asks a Future that is not complete for its result, or to be ready; these complete it once it has asked.
+    def completedWhenAwaited(): (Future[Int], BlockContext) = {
+      val late = Promise[Int]()
+      val completing = new BlockContext {
+        def blockOn[T](thunk: => T)(implicit permission: CanAwait): T = {
+          late.success(2)
+          thunk
+        }
+      }
+      (watch(late.future, steps = 2), completing)
+    }
+    val (forResult, completingResult) = completedWhenAwaited()
+    assertEquals(BlockContext.withBlockContext(completingResult)(Await.result(forResult, 1.second)), 2)
+    val (forReady, completingReady) = completedWhenAwaited()
+    assert(BlockContext.withBlockContext(completingReady)(Await.ready(forReady, 1.second)) eq forReady)
+
+    // The second step is watched, the third is not: its failure is its own.
+    val second = pending.map(_ => throw new IllegalStateException("second"))
+    assertEquals(seen.toList, List("second"))
+    val third = second.recover { case _ => 3 }.flatMap(_ => Future.failed(new IllegalStateException("third")))
+    assertEquals(third.failed.value.flatMap(_.toOption).map(_.getMessage), Some("third"))
+    assertEquals(seen.toList, List("second"))
+
+    val failing = watch(Future.failed[Int](new IllegalStateException("first")), steps = 1)
+    assertEquals(seen.toList, List("second", "first"))
+    assert(!failing.isInstanceOf[WatchedFuture[?]], "nothing more to watch")
+    val chained =
+      watch(Future.successful(1), steps = 3).flatMap(_ => Future.failed(new IllegalStateException("chained")))
+    assertEquals(seen.toList, List("second", "first", "chained"))
+    assertEquals(chained.failed.value.flatMap(_.toOption).map(_.getMessage), Some("chained"))
   }
 
   test("a failure thrown before the body's Future is reported too") {

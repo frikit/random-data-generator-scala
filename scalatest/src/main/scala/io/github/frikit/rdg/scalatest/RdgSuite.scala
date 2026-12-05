@@ -7,7 +7,8 @@
 package io.github.frikit.rdg.scalatest
 
 import io.github.frikit.rdg.scaladsl.Rdg
-import org.scalatest.{Failed, Outcome, TestSuite, TestSuiteMixin}
+import org.scalatest.exceptions.{TestCanceledException, TestPendingException}
+import org.scalatest.{Args, Failed, Outcome, Status, TestSuite, TestSuiteMixin}
 
 import scala.util.control.NonFatal
 
@@ -33,7 +34,10 @@ import scala.util.control.NonFatal
  *   1. else [[rdgSeed]], the suite's pin;
  *   1. else a seed drawn at random for the test.
  *
- * When a test fails, `System.err` gets its seed and replay commands for sbt and Mill. Only the synchronous styles are
+ * When a test fails, `System.err` gets its seed and replay commands for sbt and Mill, which select that test alone. A
+ * cancelled or a pending test is not reported. A test that passed is reported too when a teardown after it fails and
+ * aborts the suite, if the trait of that teardown comes before this one: write
+ * `with BeforeAndAfterEach with RdgSuite`, not the other way round. Only the synchronous styles are
  * supported: the trait needs a `TestSuite`, so an async suite does not compile with it. The session exists while
  * `withFixture` runs the test: in the suite body, `beforeAll`, `afterAll`, and the `beforeEach` and `afterEach` of
  * `BeforeAndAfterEach`, which run around `withFixture`, there is none and [[rdgSession]] fails. It exists on the
@@ -51,6 +55,9 @@ trait RdgSuite extends TestSuiteMixin { this: TestSuite =>
    * never keeps that test's session: there an `rdg[A]` fails instead of silently using another test's seed.
    */
   private val rdgCurrent: ThreadLocal[Option[Rdg]] = ThreadLocal.withInitial(() => None)
+
+  /** The seed of the test that `runTest` is running on this thread, until a report names it. */
+  private val rdgUnreported: ThreadLocal[Option[RdgTestSeeds.Seed]] = ThreadLocal.withInitial(() => None)
 
   private def withRdgSession[R](session: Rdg)(body: => R): R = {
     val previous = rdgCurrent.get
@@ -94,21 +101,55 @@ trait RdgSuite extends TestSuiteMixin { this: TestSuite =>
     resolved match {
       case Left(invalid) => Failed(invalid)
       case Right(seed) =>
+        rdgUnreported.set(Some(seed))
+        def tell(): Unit = {
+          rdgUnreported.remove()
+          rdgReport(report(test.name, seed))
+        }
         val outcome =
           try withRdgSession(Rdg.seeded(seed.value))(super.withFixture(test))
           catch {
+            // A fixture cancels a test, or marks it pending, by throwing: that test has not failed.
+            case notRun @ (_: TestCanceledException | _: TestPendingException) => throw notRun
             case NonFatal(thrown) =>
-              rdgReport(report(test.name, seed))
+              tell()
               throw thrown
           }
-        if (outcome.isFailed) rdgReport(report(test.name, seed))
+        if (outcome.isFailed) tell()
         outcome
     }
   }
 
+  /**
+   * Reports the seed of a test that did not fail when what runs after it in `runTest` fails, as the `afterEach` of
+   * `BeforeAndAfterEach` does when that trait comes before this one: ScalaTest then aborts the suite, with no
+   * failed test to report. A trait that comes after this one runs its teardown outside this method, out of sight.
+   */
+  abstract override protected def runTest(testName: String, args: Args): Status = {
+    rdgUnreported.remove()
+    def unreported(): Option[RdgTestSeeds.Seed] = {
+      val seed = rdgUnreported.get
+      rdgUnreported.remove()
+      seed
+    }
+    def tell(seed: RdgTestSeeds.Seed): Unit = rdgReport(report(testName, seed))
+    val status =
+      try super.runTest(testName, args)
+      catch {
+        case NonFatal(thrown) =>
+          unreported().foreach(tell)
+          throw thrown
+      }
+    // A failed test completes its status with false; an exception that no event reported, with a failure.
+    val seed = unreported()
+    status.whenCompleted(completion => if (completion.isFailure) seed.foreach(tell))
+    status
+  }
+
   private def report(test: String, seed: RdgTestSeeds.Seed): String = {
     val suite = getClass.getName
-    val arguments = RdgTestSeeds.quoted(test).map(name => s"-z $name ").getOrElse("") +
+    // -t selects the test of exactly this name; -z would take every test whose name holds it.
+    val arguments = RdgTestSeeds.quoted(test).map(name => s"-t $name ").getOrElse("") +
       s"-D${RdgSuite.SeedSetting}=${seed.value}"
     val millModule = RdgTestSeeds.millTestModule(rdgEnvironment, rdgSystemProperty("user.dir").getOrElse(""))
     RdgTestSeeds.failureReport(
