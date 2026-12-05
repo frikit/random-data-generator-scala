@@ -44,7 +44,8 @@ each failure against core's changelog:
   change approved before updating the pins.
 - `AdapterLimitsTest` checks core's message for a sealed trait ("Unsupported type at …", "No generator is
   registered"); it fails when core rewords it. The messages for a root that core cannot construct depend on the
-  cause of core's failure being a `ReflectiveOperationException`; the same test fails when core changes that.
+  context of core's failure naming the root as its `ownerType`, with a category other than `CUSTOM_GENERATOR`; the
+  same test fails when core changes that.
 
 ## Test patterns to reuse
 

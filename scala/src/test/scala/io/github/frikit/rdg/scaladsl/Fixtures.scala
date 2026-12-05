@@ -42,6 +42,11 @@ sealed trait Payment
 case object Cash extends Payment
 final case class Card(number: String) extends Payment
 
+/** A subclass of Payment that core cannot construct: it has two constructors with parameters, and is no case class. */
+final class AmbiguousPay(val amount: Int) extends Payment {
+  def this(label: String) = this(label.length)
+}
+
 final case class Wallet(cash: Cash.type, label: String)
 
 final case class Unsafe(seed: Int) {

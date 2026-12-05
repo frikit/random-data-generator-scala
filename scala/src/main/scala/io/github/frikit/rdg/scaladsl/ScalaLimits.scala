@@ -84,7 +84,8 @@ private[scaladsl] object ScalaLimits {
         "it is an enum, which core generates as a field and not as a root value. Generate a case class that holds it"
       else
         "it is a trait or an abstract class, and nothing says which subclass to build (the JVM does not mark a " +
-          "sealed trait). Generate one of its case classes"
+          "sealed trait). Generate one of its case classes, name the subclass to build, " +
+          s"GeneratorConfig.builder().objectSubtype(classOf[${`type`.getSimpleName}], classOf[<subclass>])"
     s"rdg[A] cannot generate ${`type`.getName}: $reason, or register a type override that picks a value, " +
       s"GeneratorConfig.builder().objectOverride(classOf[${`type`.getSimpleName}], generator)."
   }

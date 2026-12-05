@@ -12,8 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Rdg.seeded(Long)`, `Rdg.seeded(String)`, `Rdg.unseeded()`), which holds a core `GeneratorConfig` and one
   `ObjectGenerator` per class so that repeated calls continue one stream; `rdg[A]`, `rdgList[A](n)` and
   `rdgGenerator[A]`, which take the given `Rdg` or a new unseeded one; the failure of `rdg[A]` and `rdgList[A](n)`
-  for a root that is a scalar, an enum, a trait or an abstract class names the way out, and the generator that
-  `rdgGenerator[A]` gives is core's, with core's failure; `sample`, `take(n)` and `lazyList` on core's
+  for a root that is a scalar, an enum, a trait or an abstract class names the way out (`objectSubtype` or a type
+  override), while a failing type override or subclass named by `objectSubtype` keeps core's failure, and the
+  generator that `rdgGenerator[A]` gives is core's, with core's failure; `sample`, `take(n)` and `lazyList` on core's
   `Generator`; and a core `ObjectConstructionAdapter` that builds case classes through their constructor, keeps
   their defaults unless an override names the parameter or its type, applies a type override for a Scala type to
   parameters and to the elements of an `Option` or a collection alike, maps `Option`, `List`, `Vector`, `Seq`, `Set`,

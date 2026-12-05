@@ -7,6 +7,8 @@
 package io.github.frikit.rdg.scaladsl
 
 import io.github.frikit.rdg.generator.Generator
+import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
+import io.github.frikit.rdg.generator.failure.GenerationFailureCategory
 
 import scala.jdk.CollectionConverters.*
 import scala.reflect.ClassTag
@@ -19,7 +21,8 @@ import scala.reflect.ClassTag
  * `A` is known only by its class, so `rdg[List[User]]` and `rdg[Option[User]]` fail: use [[rdgList]] for a list.
  * Case classes are built through their constructor; the README lists what is supported. A scalar, a JDK class or an
  * array as `A` fails with a pointer to core's generators, and a trait, an abstract class or an enum as `A` fails
- * too, unless a type override for it is registered.
+ * too, unless a type override for it is registered (or, for a trait or an abstract class, `objectSubtype` names
+ * the subclass to build).
  */
 def rdg[A](using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): A =
   explained(runtimeClass(tag))(session.objectGenerator(runtimeClass(tag)).generate())
@@ -30,23 +33,25 @@ def rdgList[A](count: Int)(using session: Rdg = Rdg.unseeded())(using tag: Class
 
 /**
  * Core's failure for a root that it does not build, explained with the way out: a `String` or another scalar, a
- * Scala 3 enum, a trait, an abstract class and a JVM enum.
+ * Scala 3 enum, a trait, an abstract class and a JVM enum. Only a failure that core reports for the root itself is
+ * explained: one for a subclass that `objectSubtype` names, and one of a type override, keep core's own message.
  */
 private def explained[R](`type`: Class[?])(body: => R): R =
   try ScalaCaseClassAdapter.rootGeneration(body)
   catch {
-    case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
-        if ScalaLimits.isScalarRoot(`type`) =>
+    case failure: ObjectGenerationException if ofRoot(failure, `type`) && ScalaLimits.isScalarRoot(`type`) =>
       throw new IllegalArgumentException(ScalaLimits.scalarRoot(`type`), failure)
-    case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
-        // Core could not construct the enum; a type override that failed keeps core's own message.
-        if ScalaLimits.isEnumRoot(`type`) && failure.getCause.isInstanceOf[ReflectiveOperationException] =>
+    case failure: ObjectGenerationException if ofRoot(failure, `type`) && ScalaLimits.isEnumRoot(`type`) =>
       throw new IllegalArgumentException(ScalaLimits.enumRoot(`type`), failure)
-    case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
-        // The same for a root that has no constructor to call: a trait, an abstract class or a JVM enum.
-        if ScalaLimits.isAbstractRoot(`type`) && failure.getCause.isInstanceOf[ReflectiveOperationException] =>
+    case failure: ObjectGenerationException if ofRoot(failure, `type`) && ScalaLimits.isAbstractRoot(`type`) =>
       throw new IllegalArgumentException(ScalaLimits.abstractRoot(`type`), failure)
   }
+
+/** Whether core failed to build `type` itself, and not a subclass of it or through a type override for it. */
+private def ofRoot(failure: ObjectGenerationException, `type`: Class[?]): Boolean =
+  failure.getContext
+    .filter(context => context.ownerType == `type` && context.category != GenerationFailureCategory.CUSTOM_GENERATOR)
+    .isPresent
 
 /**
  * The session's generator for `A`: the one that `rdg[A]` and `rdgList[A]` draw from with this session, so the three

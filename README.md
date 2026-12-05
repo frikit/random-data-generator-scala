@@ -204,8 +204,10 @@ These shapes fail with a message that names the limit and the way out, unless th
   fails with this module's message, or with core's "No generator is registered" when it is also a field (`using val`).
 - **Sealed traits and abstract classes** are not generated, because the JVM does not mark a Scala sealed trait and
   nothing else says which subclass to build. As a parameter's type one fails with core's "Unsupported type … No
-  generator is registered" message, and as the root (`rdg[Payment]`) with this module's; register a type override
-  (`objectOverride(classOf[Payment], generator)`), or generate one of its case classes.
+  generator is registered" message, and as the root (`rdg[Payment]`) with this module's; name the subclass to build
+  (`objectSubtype(classOf[Payment], classOf[Card])`), register a type override
+  (`objectOverride(classOf[Payment], generator)`), or generate one of its case classes. A failure to build the
+  subclass that `objectSubtype` names, or of the override, is core's own.
 - **A class that is not a case class** is built by core alone, so an `Option` or a Scala collection in it fails with
   core's "No generator is registered".
 - **A case class declared inside a method** has its defaults generated, since its class file has no default getters.
