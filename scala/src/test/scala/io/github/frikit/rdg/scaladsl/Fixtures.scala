@@ -149,6 +149,16 @@ object Peeked {
 
 final case class FromBean(id: Int) extends BeanBase
 
+final case class AmountReport(
+    single: BigDecimal,
+    batch: List[BigDecimal],
+    maybe: Option[BigDecimal],
+    counts: Map[String, BigInt]
+)
+final case class OptionalTags(nested: List[Option[String]])
+final case class MaybeTags(lists: Option[List[String]])
+final case class Shapes(shapes: Vector[Shape])
+
 final case class Settings(level: Int)
 final case class UsingConcrete(label: String)(using val settings: Settings)
 final case class UsingField(label: String)(using val ordering: Ordering[String])

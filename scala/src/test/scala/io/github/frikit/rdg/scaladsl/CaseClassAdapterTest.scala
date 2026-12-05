@@ -131,6 +131,28 @@ class CaseClassAdapterTest extends munit.FunSuite {
     assertEquals(byPredicate.country, "Mu")
   }
 
+  test("a type override for a Scala type applies inside Option and the collections too") {
+    val numbers = session(
+      4L,
+      _.collectionSize(2, 2)
+        .objectOverride(classOf[BigDecimal], constant(BigDecimal(42)))
+        .objectOverride(classOf[BigInt], constant(BigInt(7)))
+    )
+    val report = rdg[AmountReport](using numbers)
+    assertEquals(report.single, BigDecimal(42))
+    assertEquals(report.batch, List(BigDecimal(42), BigDecimal(42)))
+    assertEquals(report.maybe, Some(BigDecimal(42)))
+    assertEquals(report.counts.values.toList, List(BigInt(7), BigInt(7)))
+
+    val inner = session(4L, _.collectionSize(2, 2).objectOverride(classOf[Option[?]], constant(Some("inner"))))
+    assertEquals(rdg[OptionalTags](using inner).nested, List(Some("inner"), Some("inner")))
+    val lists = session(4L, _.objectOverride(classOf[List[?]], constant(List("a", "b"))))
+    assertEquals(rdg[MaybeTags](using lists).lists, Some(List("a", "b")))
+    // A type that the module does not generate is generated inside a collection once a type override gives it.
+    val square = session(4L, _.collectionSize(2, 2).objectOverride(classOf[Shape], constant(Shape.Square)))
+    assertEquals(rdg[Shapes](using square).shapes, Vector(Shape.Square, Shape.Square))
+  }
+
   test("an override of an Option or a collection parameter gives the Scala value as it is") {
     val config = session(
       4L,

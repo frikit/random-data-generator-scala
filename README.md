@@ -96,9 +96,11 @@ name semantics, constraints and overrides, and core's annotations such as `@Fake
 `@(Fake @field)("email")`; a case object is its one instance. `Option`, `List`, `Vector`, `Seq`, `Set`, `Map`,
 `BigDecimal` and `BigInt` are generated through their Java counterparts. A generated `Set` is a `ListSet` and a
 generated `Map` a `VectorMap`: they iterate in the order the seed gave their entries, in every JVM run. A default
-parameter value, in any parameter list, is kept unless an override names the parameter or its type. A field override gives a value of the parameter's
-declared Scala type, such as `Some("Ada")` for an `Option[String]`; a value of another type fails and names the
-parameter.
+parameter value, in any parameter list, is kept unless an override names the parameter or its type. A field override
+gives a value of the parameter's declared Scala type, such as `Some("Ada")` for an `Option[String]`; a value of
+another type fails and names the parameter. A type override for a Scala type, such as
+`objectOverride(classOf[BigDecimal], generator)`, gives every value of that type: a parameter, and an element of an
+`Option` or a collection.
 
 ## ScalaTest and MUnit
 

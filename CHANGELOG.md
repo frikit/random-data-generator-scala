@@ -13,7 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ObjectGenerator` per class so that repeated calls continue one stream; `rdg[A]`, `rdgList[A](n)` and
   `rdgGenerator[A]`, which take the given `Rdg` or a new unseeded one; `sample`, `take(n)` and `lazyList` on core's
   `Generator`; and a core `ObjectConstructionAdapter` that builds case classes through their constructor, keeps
-  their defaults unless an override names the parameter or its type, maps `Option`, `List`, `Vector`, `Seq`, `Set`,
+  their defaults unless an override names the parameter or its type, applies a type override for a Scala type to
+  parameters and to the elements of an `Option` or a collection alike, maps `Option`, `List`, `Vector`, `Seq`, `Set`,
   `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. After construction core fills a `var`
   that other code can set while it holds `0`, `false` or `null`; a `private var`, and any private field without a
   setter, keeps what the class gave it. A generated `Set` is a

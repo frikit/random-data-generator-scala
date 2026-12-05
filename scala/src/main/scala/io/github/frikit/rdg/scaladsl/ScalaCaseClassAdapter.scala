@@ -44,7 +44,9 @@ import scala.jdk.CollectionConverters.*
  *     `BigInt` as the Java numbers, and converted back. A `Set` becomes a `ListSet` and a `Map` a `VectorMap`, which
  *     iterate in the order core generated their entries in, so the same seed gives the same order in every JVM run.
  *     A `Set` or a `Map` that would lose an entry, because two entries that are distinct for core are equal as
- *     Scala values, fails.
+ *     Scala values, fails. A class with a type override is not mapped, at any depth of the parameter's type: core
+ *     is asked for the Scala class and gives the override's value, so the override applies to an element of an
+ *     `Option` or a collection as it does to a parameter.
  *
  * The holder fields of `lazy val`s and the private fields that no setter writes, in the class and its superclasses,
  * are named to the context, so core does not fill them after construction: a `private var` keeps what the class
@@ -201,7 +203,10 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
             val cycle = (building.takeWhile(_ != repeated) :+ repeated).reverse :+ repeated
             fail(ScalaLimits.recursive(owner, name, declared, cycle, context.getPath))
           }
-          val mapping = ScalaTypes.mapping(declared, Site(owner, name), topLevel = true)
+          // Only a type override is left to find here: one by the parameter's name or by a field predicate, and
+          // one for the parameter's own class, took the branch above.
+          val site = Site(owner, name, raw => context.hasExplicitOverride(name, raw))
+          val mapping = ScalaTypes.mapping(declared, site, topLevel = true)
           mapping.back(context.generate(mapping.javaType, mapping.raw, name, element))
       }
     }
@@ -277,8 +282,11 @@ private[scaladsl] object ScalaCaseClassAdapter {
   }
 }
 
-/** The parameter that a type belongs to, for the messages. */
-private[scaladsl] final case class Site(owner: Class[?], name: String)
+/**
+ * The parameter that a type belongs to, for the messages, and whether a type override is registered for a class
+ * that the parameter's type names.
+ */
+private[scaladsl] final case class Site(owner: Class[?], name: String, overridden: Class[?] => Boolean)
 
 /** The Java type that core is asked for in place of a Scala type, and how the value core returns is converted back. */
 private[scaladsl] final case class Mapping(javaType: Type, raw: Class[?], back: Object => Object)
@@ -336,6 +344,13 @@ private[scaladsl] object ScalaTypes {
    * is the parameter's own; a type argument names an element in its failures.
    */
   def mapping(declared: Type, site: Site, topLevel: Boolean): Mapping = declared match {
+    // A class with a type override goes to core as it is, at any depth: core gives the override's value, which is
+    // of the Scala type, for an element as for the parameter. Without this a type override for BigDecimal would
+    // apply to a BigDecimal parameter and not to the elements of a List[BigDecimal], which are asked for as Java
+    // decimals.
+    case parameterized: ParameterizedType if site.overridden(parameterized.getRawType.asInstanceOf[Class[?]]) =>
+      Mapping(parameterized, parameterized.getRawType.asInstanceOf[Class[?]], checked(_, site, topLevel))
+    case plain: Class[?] if site.overridden(plain) => Mapping(plain, plain, checked(_, site, topLevel))
     case parameterized: ParameterizedType => parameterizedMapping(parameterized, site, topLevel)
     case plain: Class[?] => plainMapping(plain, site, topLevel)
     case _: TypeVariable[?] => fail(ScalaLimits.generic(site.owner, site.name, declared))
