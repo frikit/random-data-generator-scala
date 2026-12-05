@@ -14,6 +14,19 @@ final case class JavaCollections(names: java.util.List[String])
 final case class Bounded(addresses: List[? <: Address])
 final case class GenericList[T](values: List[T])
 
+class Animal {
+  var label: String = ""
+}
+final class Dog extends Animal {
+  def bark: String = "woof"
+}
+final case class Kennel[A <: Animal](pack: java.util.List[A])
+final case class Crate[A <: Animal](animals: Array[A])
+final case class Pen[A <: Animal](animals: java.util.List[? <: A])
+final case class Feeder[A <: Animal](animals: java.util.function.Consumer[? >: A])
+final case class Yard[A <: Animal](runs: java.util.Map[String, java.util.List[Array[A]]])
+final case class Shelter(pack: java.util.List[Dog], rows: Array[java.util.List[Dog]])
+
 object Local {
 
   /** A case class declared inside a method: the class file has no getter of its default. */
@@ -55,6 +68,31 @@ class AdapterEdgeCasesTest extends munit.FunSuite {
   test("a type parameter inside a collection names the limit") {
     val failure = intercept[Exception](rdg[GenericList[String]](using Rdg.seeded(2L)))
     assert(messages(failure).contains("generic case classes are not supported"), messages(failure))
+  }
+
+  test("a type parameter inside a Java collection, an array or a wildcard names the limit") {
+    given Rdg = Rdg.seeded(2L)
+    def limit(body: => Any): String = messages(intercept[Exception](body))
+    val kennel = limit(rdg[Kennel[Dog]])
+    assert(kennel.contains("parameter 'pack' of io.github.frikit.rdg.scaladsl.Kennel"), kennel)
+    assert(kennel.contains("generic case classes are not supported"), kennel)
+    assert(limit(rdg[Crate[Dog]]).contains("parameter 'animals' of io.github.frikit.rdg.scaladsl.Crate"))
+    assert(limit(rdg[Pen[Dog]]).contains("parameter 'animals' of io.github.frikit.rdg.scaladsl.Pen"))
+    assert(limit(rdg[Feeder[Dog]]).contains("parameter 'animals' of io.github.frikit.rdg.scaladsl.Feeder"))
+    assert(limit(rdg[Yard[Dog]]).contains("parameter 'runs' of io.github.frikit.rdg.scaladsl.Yard"))
+  }
+
+  test("a field override is the way out for a type parameter inside a Java collection") {
+    val dogs: Generator[java.util.List[Dog]] = () => java.util.List.of(new Dog)
+    val kennel = rdg[Kennel[Dog]](using session(_.objectOverride(classOf[Kennel[?]], "pack", dogs)))
+    assertEquals(kennel.pack.get(0).bark, "woof")
+  }
+
+  test("a Java collection or an array of a concrete class goes to core as before") {
+    val shelter = rdg[Shelter](using Rdg.seeded(2L))
+    assert(shelter.pack.size > 0 && shelter.rows.length > 0)
+    shelter.pack.forEach(dog => assertEquals(dog.bark, "woof"))
+    shelter.rows.foreach(_.forEach(dog => assertEquals(dog.bark, "woof")))
   }
 
   test("a Product compiled without parameter names fails clearly") {

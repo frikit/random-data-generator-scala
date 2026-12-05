@@ -312,7 +312,26 @@ private[scaladsl] object ScalaTypes {
     case parameterized: ParameterizedType => parameterizedMapping(parameterized, site, topLevel)
     case plain: Class[?] => plainMapping(plain, site, topLevel)
     case _: TypeVariable[?] => fail(ScalaLimits.generic(site.owner, site.name, declared))
-    case other => Mapping(other, rawClass(other), value => checked(value, site, topLevel))
+    case other =>
+      refuseTypeVariable(other, site)
+      Mapping(other, rawClass(other), value => checked(value, site, topLevel))
+  }
+
+  /**
+   * Fails for a type that core would be handed as it is, such as a Java collection or an array, and that names a
+   * type parameter of the case class. Core knows only the class of the case class, so it would generate the type
+   * parameter's bound: a `java.util.List[A]` of `Kennel[A <: Animal]` would hold `Animal`s in a `Kennel[Dog]`.
+   */
+  private def refuseTypeVariable(declared: Type, site: Site): Unit =
+    if (namesTypeVariable(declared)) fail(ScalaLimits.generic(site.owner, site.name, declared))
+
+  /** Whether `declared` is a type variable or names one in a type argument, a bound or an array component. */
+  private def namesTypeVariable(declared: Type): Boolean = declared match {
+    case _: TypeVariable[?] => true
+    case parameterized: ParameterizedType => parameterized.getActualTypeArguments.exists(namesTypeVariable)
+    case wildcard: WildcardType => (wildcard.getUpperBounds ++ wildcard.getLowerBounds).exists(namesTypeVariable)
+    case array: GenericArrayType => namesTypeVariable(array.getGenericComponentType)
+    case _ => false
   }
 
   private def rawClass(declared: Type): Class[?] = declared match {
@@ -364,6 +383,7 @@ private[scaladsl] object ScalaTypes {
         refuseUnsupported(raw, site, parameterized)
         if (classOf[Product].isAssignableFrom(raw) && !raw.getName.startsWith("scala."))
           fail(ScalaLimits.generic(site.owner, site.name, parameterized))
+        refuseTypeVariable(parameterized, site)
         Mapping(parameterized, raw, value => checked(value, site, topLevel))
     }
   }

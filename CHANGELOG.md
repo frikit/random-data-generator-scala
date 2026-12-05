@@ -19,7 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   gave their entries, the same in every JVM run, and print as `ListSet(...)` and `VectorMap(...)`; one that would
   lose an entry in conversion, as a `Map` whose keys core generated as the Java decimals `1.0` and `1.00`, fails
   and names the parameter instead of being smaller than its size constraint. The shapes it does not support, a case
-  class that contains itself among them, fail with a message that names the limit; the README lists them.
+  class that contains itself and a type parameter anywhere in a parameter's type among them, fail with a message
+  that names the limit; the README lists them.
 - `io.github.frikit:random-data-generator-scalatest_3`, a new module: `RdgSuite`, which gives each test of a
   synchronous ScalaTest suite its own session, seeded by `rdg.scalatest.seed` (config map, system property, or
   `RDG_SCALATEST_SEED`), else the suite's `rdgSeed`, else a random seed, and prints the seed and sbt and Mill replay
