@@ -149,6 +149,22 @@ object Peeked {
 
 final case class FromBean(id: Int) extends BeanBase
 
+final case class FromTitled(id: Int) extends TitledBase
+
+/** Private vars beside methods that are named like their setters and are none. */
+final case class Lookalikes(id: Int) {
+  private var memo: String = null
+  private var count: String = null
+  private var tally: String = null
+  def setMemo(): String = { if (memo == null) memo = "computed"; memo }
+  def setCount(to: Int): Unit = count = to.toString
+  def state: (String, String, String) = (memo, count, tally)
+}
+object Lookalikes {
+  // The class file of Lookalikes gets a static method of this name, which sets nothing of an instance.
+  def setTally(value: String): Unit = ()
+}
+
 final case class AmountReport(
     single: BigDecimal,
     batch: List[BigDecimal],

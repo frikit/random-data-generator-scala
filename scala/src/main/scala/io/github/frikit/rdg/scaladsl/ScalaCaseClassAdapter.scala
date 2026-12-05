@@ -108,11 +108,12 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
     //     namebitmap$1 (Scala 3.3); bitmap$N before;
     //   - the class's own state: a private field that no setter writes, such as a private var that memoizes a
     //     hash code, where a generated value would be a wrong result.
-    val setters = hierarchy
-      .flatMap(_.getDeclaredMethods)
-      .filterNot(method => Modifier.isPrivate(method.getModifiers))
-      .map(_.getName)
-      .toSet
+    // The methods that could set a field for other code: those of the class and its superclasses that are not
+    // private, and the public ones that it inherits, an interface's default methods among them.
+    val setters = (owner.getMethods.toList ++ hierarchy.flatMap(_.getDeclaredMethods)).filter { method =>
+      !Modifier.isStatic(method.getModifiers) && !Modifier.isPrivate(method.getModifiers) &&
+      method.getParameterCount == 1
+    }
     instanceFields
       .filter(field => isLazyHolder(field.getName) || isOwnState(field, setters))
       .map(_.getName)
@@ -131,18 +132,23 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
   private def isLazyHolder(name: String): Boolean = name.contains("$lzy") || name.contains("bitmap$")
 
   /**
-   * Whether only the class itself writes `field`: it is private, not final, and no setter of it is among `setters`,
-   * the names of the methods of the class and its superclasses that other code can call. A var that other code can
-   * set, `protected` and `private[scope]` ones included, has the setter `name_=`, and a Java bean property `setName`.
-   * A private var has none; where a companion or a trait's subclass has to write one, its setter and, in a trait,
+   * Whether only the class itself writes `field`: it is private, not final, and none of `setters`, the instance
+   * methods of one parameter that other code can call, is a setter of it. A setter is named `name_=`, as that of a
+   * var that other code can set, `protected` and `private[scope]` ones included, or `setName`, as that of a Java
+   * bean property, and its parameter takes a value of the field's type, a primitive and its wrapper being alike. A
+   * private var has none; where a companion or a trait's subclass has to write one, its setter and, in a trait,
    * its field carry an expanded name, which holds `$$`.
    */
-  private def isOwnState(field: Field, setters: Set[String]): Boolean = {
+  private def isOwnState(field: Field, setters: List[Method]): Boolean = {
     val name = field.getName
-    def hasSetter = setters.contains(s"${name}_$$eq") || setters.contains(s"set${name.capitalize}")
+    def sets(method: Method) = (method.getName == s"${name}_$$eq" || method.getName == s"set${name.capitalize}") &&
+      boxed(method.getParameterTypes()(0)).isAssignableFrom(boxed(field.getType))
     Modifier.isPrivate(field.getModifiers) && !Modifier.isFinal(field.getModifiers) &&
-    (name.contains("$$") || !hasSetter)
+    (name.contains("$$") || !setters.exists(sets))
   }
+
+  /** The wrapper class of a primitive, and any other class as it is. */
+  private def boxed(`type`: Class[?]): Class[?] = java.lang.invoke.MethodType.methodType(`type`).wrap().returnType()
 
   /**
    * The element whose annotations core reads for a parameter: the parameter itself, which core reads together with

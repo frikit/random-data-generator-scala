@@ -99,6 +99,18 @@ class CaseClassShapesTest extends munit.FunSuite {
     assert(values.forall(_.secret == null), values.map(_.secret).toString)
   }
 
+  test("a method that is only named like a setter does not make a private var settable") {
+    val values = rdgList[Lookalikes](10)(using Rdg.seeded(42L))
+    assertEquals(values.map(_.state).distinct, List((null, null, null)))
+    assertEquals(values.head.setMemo(), "computed")
+  }
+
+  test("a setter that an interface gives, or that takes the wrapper of the field's type, makes the field settable") {
+    val values = rdgList[FromTitled](10)(using Rdg.seeded(42L))
+    assert(values.forall(_.getTitle != null), values.map(_.getTitle).toString)
+    assert(values.exists(_.getSize != 0), values.map(_.getSize).toString)
+  }
+
   test("a later parameter list is generated like the first, and a default there is kept") {
     given Rdg = Rdg.seeded(6L)
     assert(rdg[UsingConcrete].settings.isInstanceOf[Settings])

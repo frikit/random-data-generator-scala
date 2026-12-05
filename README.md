@@ -208,7 +208,9 @@ These shapes fail with a message that names the limit and the way out, unless th
   still holds `0`, `false` or `null` after construction is filled with a generated value, and one that starts with
   any other value keeps it. A `private var` is the class's own state and keeps what the class gave it, so a value
   that the class memoizes there, such as a hash code, stays right. The same holds for the fields of a superclass: a
-  Java bean property (`setName`) and a field that is not private are filled, a private field without a setter is not.
+  Java bean property and a field that is not private are filled, a private field without a setter is not. A setter
+  is an instance method `setName` (or the `name_=` of a `var`) that other code can call, with one parameter of the
+  field's type; an interface may give it.
 - **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
 - **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); a
   ScalaTest suite with a fixture parameter (`FixtureAnyFunSuite` and the other `FixtureAny*` styles) has the session

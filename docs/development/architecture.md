@@ -71,8 +71,9 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     `$outer`; names each `lazy val` holder field of the class and its superclasses (a name with `$lzy`, such as
     `name$lzy1`, or with `bitmap$`, such as the `namebitmap$1` of a `@threadUnsafe lazy val`) to
     `context.isExcluded`, so core does not fill it after construction; names each private field that no setter
-    writes (`isOwnState`: no `name_=` and no `setName` among the methods of the class and its superclasses that
-    other code can call, or an expanded name with `$$`) the same way, since it is the class's own state; and
+    writes (`isOwnState`: no instance method `name_=` or `setName` that other code can call, with one parameter
+    that takes the field's type, in the class, its superclasses or its interfaces; or an expanded name with `$$`)
+    the same way, since it is the class's own state; and
     resolves each parameter by
     `Parameter.getName`, never by field order, in order, because the default getter of a later parameter list takes
     the earlier arguments. An excluded parameter takes its default, else `None` for an `Option`, else fails. A
