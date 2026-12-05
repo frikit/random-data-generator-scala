@@ -8,7 +8,6 @@ package io.github.frikit.rdg.scaladsl
 
 import io.github.frikit.rdg.generator.{Generator, GeneratorConfig}
 
-import scala.collection.immutable.VectorMap
 import scala.collection.mutable.ListBuffer
 
 /** The Scala sets and maps that core's Java collections become: their order and their classes. */
@@ -44,13 +43,14 @@ class CollectionConversionTest extends munit.FunSuite {
     assertEquals(value.byLabel.keys.toList, generated.toList.filter(value.byLabel.contains))
   }
 
-  test("a Set is insertion-ordered and a Map a VectorMap, whatever their size") {
+  test("a Set and a Map are this module's insertion-ordered ones, whatever their size") {
     for (size <- List(0, 1, 4, 5)) {
       val config = GeneratorConfig.builder().seed(3L).collectionSize(size, size).build()
       val value = rdg[Labelled](using Rdg(config))
       assertEquals(value.labels.getClass.getName, "io.github.frikit.rdg.scaladsl.OrderedSet")
-      assert(value.byLabel.isInstanceOf[VectorMap[?, ?]], value.byLabel.getClass.getName)
-      assertEquals((value.labels.size, value.labels.knownSize, value.byLabel.size), (size, size, size))
+      assertEquals(value.byLabel.getClass.getName, "io.github.frikit.rdg.scaladsl.OrderedMap")
+      assertEquals((value.labels.size, value.labels.knownSize), (size, size))
+      assertEquals((value.byLabel.size, value.byLabel.knownSize), (size, size))
     }
   }
 
@@ -82,6 +82,43 @@ class CollectionConversionTest extends munit.FunSuite {
     val read = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray)).readObject()
     assertEquals(read.getClass, labels.getClass)
     assertEquals(read.asInstanceOf[Set[String]].toList, order)
+  }
+
+  test("a generated Map is serializable, and comes back in the same order") {
+    val config = GeneratorConfig.builder().seed(3L).collectionSize(6, 6).build()
+    val byLabel = rdg[Labelled](using Rdg(config)).byLabel
+    val bytes = new java.io.ByteArrayOutputStream()
+    val out = new java.io.ObjectOutputStream(bytes)
+    out.writeObject(byLabel)
+    out.close()
+    val read = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray)).readObject()
+    assertEquals(read.getClass, byLabel.getClass)
+    assertEquals(read.asInstanceOf[Map[String, java.lang.Integer]].toList, byLabel.toList)
+  }
+
+  test("a generated Map is a Map like any other, and what is derived from it keeps the order") {
+    val config = GeneratorConfig.builder().seed(3L).collectionSize(6, 6).build()
+    val byLabel = rdg[Labelled](using Rdg(config)).byLabel
+    val order = byLabel.toList
+    val keys = order.map(_._1)
+    assertEquals(keys.distinct.size, 6)
+    assertEquals(byLabel.toString, order.map((key, value) => s"$key -> $value").mkString("Map(", ", ", ")"))
+    // Equal to a hash-based Map of the same entries, in both directions, with its hash code.
+    val hashed = scala.collection.immutable.HashMap.from(order)
+    assert(byLabel == hashed && hashed == byLabel)
+    assertEquals(byLabel.hashCode, hashed.hashCode)
+    assertEquals(keys.map(byLabel), order.map(_._2))
+    assertEquals(byLabel.get("no such label"), None)
+
+    val one = Integer.valueOf(1)
+    assertEquals(byLabel.updated("added", one).toList, order :+ ("added" -> one))
+    assertEquals(byLabel.updated(keys(2), one).toList, order.updated(2, keys(2) -> one), "a key keeps its place")
+    assertEquals(byLabel.removed(keys(2)).toList, order.patch(2, Nil, 1))
+    assert(byLabel.removed("no such label") eq byLabel, "a key that is not there removes nothing")
+    assertEquals(byLabel.filter((key, _) => key != keys.head).toList, order.tail)
+    assertEquals(byLabel.map((key, value) => key.reverse -> value).toList, order.map((k, v) => k.reverse -> v))
+    assertEquals(byLabel.keySet.toList, keys)
+    assertEquals(byLabel.empty.toList, Nil)
   }
 
   test("a Set and a Map are built with a bounded number of comparisons for each entry, whatever their size") {

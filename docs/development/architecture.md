@@ -87,8 +87,8 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     `@Fake("email")` on the parameter and `@(Fake @field)("email")` both work, as the Kotlin adapter chooses.
   - **`ScalaTypes`** maps `Option` to `java.util.Optional`, `List`, `Seq` and `Vector` to `java.util.List`, `Set` to
     `java.util.Set`, `Map` to `java.util.Map`, `BigDecimal` and `BigInt` to the Java numbers, and converts core's
-    value back: a `Set` to an `OrderedSet` (this module's insertion-ordered, hash-indexed set) and a `Map` to a
-    `VectorMap`, which keep core's order. A class with a type
+    value back: a `Set` to an `OrderedSet` and a `Map` to an `OrderedMap` (this module's insertion-ordered,
+    hash-indexed and serializable set and map), which keep core's order. A class with a type
     override (`Site.overridden`) is passed to core as it is, at any depth, so the override gives its elements too. A
     converted `Set` or `Map` with fewer entries than core generated fails (`ScalaLimits.lostEntries`). A type argument
     recorded as `Object` (a primitive or `Any`), a type variable, also inside a type that goes to core as it is, such
@@ -106,6 +106,8 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     `objectNullProbability`; a null `Optional`, and a null that an override gives for an `Option` parameter, is
     `None`. A kept default and the content of a field override's value are not checked: they are the caller's. A
     constructor that throws is reported with the class.
+- **`OrderedSet.scala`, `OrderedMap.scala`**: the `Set` and the `Map` that a generated one is, private to the
+  package: insertion-ordered, hash-indexed and serializable, each over a `VectorMap`.
 - **`ScalaLimits.scala`**: every limit's message, each naming the parameter, the limit and the way out.
 
 Nothing in this module is `private[rdg]`: what is not public API is `private[scaladsl]`, so the compiler stops the

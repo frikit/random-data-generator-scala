@@ -19,10 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. After construction core fills a `var`
   that other code can set while it holds `0`, `false` or `null`; a `private var`, and any private field without a
   setter, keeps what the class gave it. A generated null fails unless the parameter is an `Option`, where it is
-  `None`; a default and the content of a field override's value are passed as they are. A generated `Set` is an
-  insertion-ordered set of this module and a generated `Map` a `scala.collection.immutable.VectorMap`, so they
-  iterate in the order the seed gave their entries, the same in every JVM run, find an entry by its hash code, and
-  print as `Set(...)` and `VectorMap(...)`; one that would
+  `None`; a default and the content of a field override's value are passed as they are. A generated `Set` and a
+  generated `Map` are an insertion-ordered set and map of this module, so they iterate in the order the seed gave
+  their entries, the same in every JVM run, find an entry by its hash code, are serializable when their entries
+  are, and print as `Set(...)` and `Map(...)`; one that would
   lose an entry in conversion, as a `Map` whose keys core generated as the Java decimals `1.0` and `1.00`, fails
   and names the parameter instead of being smaller than its size constraint. The shapes it does not support, a case
   class that contains itself and a type parameter anywhere in a parameter's type among them, fail with a message

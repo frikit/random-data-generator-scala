@@ -23,7 +23,6 @@ import java.lang.reflect.{
   WildcardType
 }
 import java.util.Arrays
-import scala.collection.immutable.VectorMap
 import scala.jdk.CollectionConverters.*
 
 /**
@@ -42,7 +41,7 @@ import scala.jdk.CollectionConverters.*
  *     element, or its field when only the field carries a generation annotation. `Option` is generated as
  *     `java.util.Optional`, `List`, `Vector`, `Seq`, `Set` and `Map` as the Java collections, `BigDecimal` and
  *     `BigInt` as the Java numbers, and converted back. A `Set` becomes an insertion-ordered set of this
- *     module and a `Map` a `VectorMap`, which iterate in the order core generated their entries in, so the same seed
+ *     module and a `Map` such a map, which iterate in the order core generated their entries in, so the same seed
  *     gives the same order in every JVM run, and which are built in time that grows with their size.
  *     A `Set` or a `Map` that would lose an entry, because two entries that are distinct for core are equal as
  *     Scala values, fails. A class with a type override is not mapped, at any depth of the parameter's type: core
@@ -313,7 +312,7 @@ private[scaladsl] object ScalaTypes {
 
   private final case class Container(scala: Class[?], java: Class[?], kind: Kind)
 
-  // A Set is built as an OrderedSet and a Map as a VectorMap, which iterate in the order core generated the
+  // A Set is built as an OrderedSet and a Map as an OrderedMap, which iterate in the order core generated the
   // entries in and find an entry by its hash code. A hash-based Set or Map orders more than four entries by their hash codes, and that of an enum constant, or
   // of any class without a hashCode of its own, differs between JVM runs.
   private val containers: List[Container] = List(
@@ -324,8 +323,8 @@ private[scaladsl] object ScalaTypes {
     Container(classOf[Vector[?]], classOf[java.util.List[?]], Sequence(Vector.from)),
     Container(classOf[Set[?]], classOf[java.util.Set[?]], Sequence(OrderedSet.from)),
     Container(classOf[scala.collection.Set[?]], classOf[java.util.Set[?]], Sequence(OrderedSet.from)),
-    Container(classOf[Map[?, ?]], classOf[java.util.Map[?, ?]], Keyed(VectorMap.from)),
-    Container(classOf[scala.collection.Map[?, ?]], classOf[java.util.Map[?, ?]], Keyed(VectorMap.from))
+    Container(classOf[Map[?, ?]], classOf[java.util.Map[?, ?]], Keyed(OrderedMap.from)),
+    Container(classOf[scala.collection.Map[?, ?]], classOf[java.util.Map[?, ?]], Keyed(OrderedMap.from))
   )
 
   private val numbers: Map[Class[?], (Class[?], Object => Object)] = Map(

@@ -94,9 +94,9 @@ a given `Rdg`, each call uses a new unseeded session. A session is not thread-sa
 With the module on the classpath, core's object generation builds a case class through its constructor, with core's
 name semantics, constraints and overrides, and core's annotations such as `@Fake("email")` on the parameter or as
 `@(Fake @field)("email")`; a case object is its one instance. `Option`, `List`, `Vector`, `Seq`, `Set`, `Map`,
-`BigDecimal` and `BigInt` are generated through their Java counterparts. A generated `Set` is an
-insertion-ordered set and a generated `Map` a `VectorMap`: they iterate in the order the seed gave their entries, in
-every JVM run, and find an entry by its hash code. A default
+`BigDecimal` and `BigInt` are generated through their Java counterparts. A generated `Set` and a
+generated `Map` are insertion-ordered: they iterate in the order the seed gave their entries, in every JVM run, find
+an entry by its hash code, and are serializable when their entries are. A default
 parameter value, in any parameter list, is kept unless an override names the parameter or its type. A field override
 gives a value of the parameter's declared Scala type, such as `Some("Ada")` for an `Option[String]`; a value of
 another type fails and names the parameter. A type override for a Scala type, such as
