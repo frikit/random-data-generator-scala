@@ -18,7 +18,8 @@ import scala.reflect.ClassTag
  *
  * `A` is known only by its class, so `rdg[List[User]]` and `rdg[Option[User]]` fail: use [[rdgList]] for a list.
  * Case classes are built through their constructor; the README lists what is supported. A scalar, a JDK class or an
- * array as `A` fails with a pointer to core's generators, unless a type override for it is registered.
+ * array as `A` fails with a pointer to core's generators, and a trait, an abstract class or an enum as `A` fails
+ * too, unless a type override for it is registered.
  */
 def rdg[A](using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): A =
   explained(runtimeClass(tag))(session.objectGenerator(runtimeClass(tag)).generate())
@@ -27,7 +28,10 @@ def rdg[A](using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): A =
 def rdgList[A](count: Int)(using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): List[A] =
   explained(runtimeClass(tag))(session.objectGenerator(runtimeClass(tag)).generateList(count).asScala.toList)
 
-/** Core's failure for a root that it does not build, such as a `String`, explained with the way out. */
+/**
+ * Core's failure for a root that it does not build, explained with the way out: a `String` or another scalar, a
+ * Scala 3 enum, a trait, an abstract class and a JVM enum.
+ */
 private def explained[R](`type`: Class[?])(body: => R): R =
   try ScalaCaseClassAdapter.rootGeneration(body)
   catch {
@@ -38,6 +42,10 @@ private def explained[R](`type`: Class[?])(body: => R): R =
         // Core could not construct the enum; a type override that failed keeps core's own message.
         if ScalaLimits.isEnumRoot(`type`) && failure.getCause.isInstanceOf[ReflectiveOperationException] =>
       throw new IllegalArgumentException(ScalaLimits.enumRoot(`type`), failure)
+    case failure: io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
+        // The same for a root that has no constructor to call: a trait, an abstract class or a JVM enum.
+        if ScalaLimits.isAbstractRoot(`type`) && failure.getCause.isInstanceOf[ReflectiveOperationException] =>
+      throw new IllegalArgumentException(ScalaLimits.abstractRoot(`type`), failure)
   }
 
 /**

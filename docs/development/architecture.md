@@ -55,8 +55,10 @@ Core has no Scala dependency. What object generation needs to know about Scala c
   `(using session: Rdg = Rdg.unseeded())(using ClassTag[A])`, and the extension methods `sample`, `take(n)` and
   `lazyList` on core's `Generator`. They compile to the class `RdgSyntax$package`, so the file name is binary API.
   None is `inline`, so MiMa sees them. `rdg` and `rdgList` turn core's failure for a root that core does not build (a
-  primitive, an array, a `java.*` or `javax.*` class) into a message that points to core's generators; with a type
-  override for such a class, core uses the override and nothing fails.
+  primitive, an array, a `java.*` or `javax.*` class) into a message that points to core's generators, and its
+  failure to construct a Scala 3 enum, a trait, an abstract class or a JVM enum as the root into one that names a
+  type override; with a type override for such a class, core uses the override and nothing fails, and an override
+  that fails keeps core's message.
 - **`ScalaCaseClassAdapter.scala`**: the `ObjectConstructionAdapter` that core finds through `ServiceLoader`,
   registered in
   `scala/src/main/resources/META-INF/services/io.github.frikit.rdg.generator.object.ObjectConstructionAdapter`. It is

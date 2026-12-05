@@ -63,6 +63,29 @@ class AdapterLimitsTest extends munit.FunSuite {
     assertMentions(failure(rdg[WithUsing]), "parameter 'ordering'", "never looks up a given instance")
   }
 
+  test("a trait, an abstract class or a JVM enum as the root names the way out, a type override") {
+    import io.github.frikit.rdg.generator.{Generator, GeneratorConfig}
+    assertMentions(failure(rdg[Payment]), "is a trait or an abstract class", "objectOverride(classOf[Payment]")
+    assertMentions(failure(rdgList[Payment](2)), "is a trait or an abstract class")
+    assertMentions(failure(rdg[WithBaseState]), "is a trait or an abstract class", "classOf[WithBaseState]")
+    assertMentions(failure(rdg[Weekday]), "is an enum", "a case class that holds it", "classOf[Weekday]")
+
+    val card: Generator[Payment] = () => Card("4111")
+    assertEquals(
+      rdg[Payment](using Rdg(GeneratorConfig.builder().objectOverride(classOf[Payment], card).build())),
+      Card("4111")
+    )
+    val tuesday: Generator[Weekday] = () => Weekday.Tue
+    val days = Rdg(GeneratorConfig.builder().objectOverride(classOf[Weekday], tuesday).build())
+    assertEquals(rdg[Weekday](using days), Weekday.Tue)
+
+    // A type override that fails keeps core's message.
+    val broken: Generator[Payment] = () => throw new IllegalStateException("no payment")
+    val message =
+      failure(rdg[Payment](using Rdg(GeneratorConfig.builder().objectOverride(classOf[Payment], broken).build())))
+    assert(message.contains("no payment") && !message.contains("is a trait or an abstract class"), message)
+  }
+
   test("a sealed trait fails with core's message, since the JVM does not mark it sealed") {
     val message = failure(rdg[Holder])
     assert(!message.contains("Scala 3 enum"), message)

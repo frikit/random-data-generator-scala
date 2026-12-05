@@ -74,6 +74,21 @@ private[scaladsl] object ScalaLimits {
       "Register a type override that picks a case, GeneratorConfig.builder().objectOverride(classOf[" +
       s"${`type`.getSimpleName}], generator)."
 
+  /** A root without a constructor to call: a trait, an abstract class, or a JVM enum, which core generates as a field only. */
+  def isAbstractRoot(`type`: Class[?]): Boolean =
+    `type`.isEnum || `type`.isInterface || java.lang.reflect.Modifier.isAbstract(`type`.getModifiers)
+
+  def abstractRoot(`type`: Class[?]): String = {
+    val reason =
+      if (`type`.isEnum)
+        "it is an enum, which core generates as a field and not as a root value. Generate a case class that holds it"
+      else
+        "it is a trait or an abstract class, and nothing says which subclass to build (the JVM does not mark a " +
+          "sealed trait). Generate one of its case classes"
+    s"rdg[A] cannot generate ${`type`.getName}: $reason, or register a type override that picks a value, " +
+      s"GeneratorConfig.builder().objectOverride(classOf[${`type`.getSimpleName}], generator)."
+  }
+
   def enumCase(owner: Class[?]): String =
     s"Cannot generate ${owner.getName}: it is a case of a Scala 3 enum, and enums are not supported in this version. " +
       "Use a case class, or register a type override for it (GeneratorConfig.builder().objectOverride(type, generator))."

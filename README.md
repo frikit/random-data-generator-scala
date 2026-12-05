@@ -175,8 +175,8 @@ These shapes fail with a message that names the limit and the way out, unless th
   and what the value of a field override holds, such as a `List` with a null element.
 - **Not supported:** generic case classes (`Box[T]`), also where the type parameter is inside a Java collection or
   an array (`Kennel[A <: Animal](pack: java.util.List[A])`), tuples and `Either` as parameters, Scala 3 `enum`s and
-  their cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates; for `rdg[MyEnum]` a type
-  override that picks a case is the way out), case classes inside a class or trait (declare them at the top level or
+  their cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates as a parameter; for
+  `rdg[MyEnum]`, of either kind, a type override that picks a case is the way out), case classes inside a class or trait (declare them at the top level or
   in an object), case classes with more than one constructor, and Scala collections other than `List`, `Vector`,
   `Seq`, `Set` and `Map` (immutable or `scala.collection`).
 - **`BigDecimal` and `BigInt`** are mapped as a parameter and inside `Option`, `List`, `Vector`, `Seq`, `Set` and
@@ -189,8 +189,10 @@ These shapes fail with a message that names the limit and the way out, unless th
 - **Later parameter lists** are generated like the first; a given instance is never looked up. A parameter of a
   concrete type, a primitive or an array is generated, `using` or not; one whose type is a trait or an abstract class
   fails with this module's message, or with core's "No generator is registered" when it is also a field (`using val`).
-- **Sealed traits** fail with core's "Unsupported type … No generator is registered" message, because the JVM does
-  not mark a Scala sealed trait; register a type override (`objectOverride(classOf[Payment], generator)`).
+- **Sealed traits and abstract classes** are not generated, because the JVM does not mark a Scala sealed trait and
+  nothing else says which subclass to build. As a parameter's type one fails with core's "Unsupported type … No
+  generator is registered" message, and as the root (`rdg[Payment]`) with this module's; register a type override
+  (`objectOverride(classOf[Payment], generator)`), or generate one of its case classes.
 - **A class that is not a case class** is built by core alone, so an `Option` or a Scala collection in it fails with
   core's "No generator is registered".
 - **A case class declared inside a method** has its defaults generated, since its class file has no default getters.
