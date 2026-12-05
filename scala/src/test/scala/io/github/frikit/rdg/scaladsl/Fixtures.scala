@@ -238,6 +238,7 @@ final case class Several(label: String) {
 final case class Generic[T](value: T)
 
 final case class Nullable(label: String)
+final case class NullDefault(label: String = null, note: Option[String] = null)
 final case class Optionals(first: Option[String], second: Option[Address])
 
 object Outer {

@@ -53,8 +53,10 @@ import scala.jdk.CollectionConverters.*
  * gave it, and a `var` that other code can set is still filled while it holds `0`, `false` or `null`. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
  * or an array, fails before core is asked: core breaks such a cycle with an instance it has already built or with
  * null, which gives values of shared instances without end. A cycle through a class that core builds itself, such as
- * a Java bean, core cuts with null, which fails as a null parameter. A null for a parameter that is not an `Option`
- * fails. The shapes of [[ScalaLimits]] fail with a message that names the limit.
+ * a Java bean, core cuts with null, which fails as a null parameter. A null that core generates or that an override
+ * gives for a parameter that is not an `Option`, or for an element of a mapped collection, fails; for an `Option`
+ * it is `None`. A default, and what the value of a field override holds, are the caller's and are not checked. The
+ * shapes of [[ScalaLimits]] fail with a message that names the limit.
  */
 private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAdapter {
 
@@ -181,8 +183,10 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
         .orElse(Option.when(raw == classOf[Option[?]])(None))
         .getOrElse(fail(ScalaLimits.excludedRequired(owner, name)))
     } else if (context.hasExplicitOverride(name, raw)) {
-      // The override gives a value of the declared Scala type, which is passed as it is.
-      val value = nonNull(context.generate(declared, raw, name, element), owner, name)
+      // The override gives a value of the declared Scala type, which is passed as it is, whatever it holds. A null
+      // is None for an Option, as a null Optional is, and fails for any other parameter.
+      val overriding = context.generate(declared, raw, name, element)
+      val value = if (overriding == null && raw == classOf[Option[?]]) None else nonNull(overriding, owner, name)
       if (!accepts(raw, value)) fail(ScalaLimits.overrideType(owner, name, raw, value))
       value
     } else {

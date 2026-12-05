@@ -99,7 +99,9 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     null, which gave towers of a dozen shared instances.
   - **Nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, and the
     message names `objectMaxDepth` (core gives null past it for a case class nested that deep) and
-    `objectNullProbability`; a null `Optional` is `None`. A constructor that throws is reported with the class.
+    `objectNullProbability`; a null `Optional`, and a null that an override gives for an `Option` parameter, is
+    `None`. A kept default and the content of a field override's value are not checked: they are the caller's. A
+    constructor that throws is reported with the class.
 - **`ScalaLimits.scala`**: every limit's message, each naming the parameter, the limit and the way out.
 - **`RdgTestSeeds.scala`**: `private[rdg]`, shared by the two test integrations: the seed precedence (`resolve`), the
   failure report, the quoting of a test name, and the Mill test module that runs the JVM.

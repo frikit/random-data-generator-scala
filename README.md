@@ -159,9 +159,11 @@ These shapes fail with a message that names the limit and the way out, unless th
   (a `Mirror`) are an open item before 1.0.
 - **`Option` content loses its name semantics**: `email: Option[String]` gets a random string, not an email address.
   Emptiness follows `objectOptionalEmptyProbability`; `objectNullProbability` never makes an `Option` `None`.
-- **No nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, whether
-  `objectNullProbability`, an override or `objectMaxDepth` gave it. Core gives null for a case class nested deeper
-  than `objectMaxDepth` (5 levels by default); raise it for deeper case classes.
+- **No generated nulls.** A null for a parameter that is not an `Option`, or for an element of a mapped collection,
+  fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option` parameter it is
+  `None`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels by default); raise it for
+  deeper case classes. Two values are yours and are passed as they are: a parameter's default, `= null` included,
+  and what the value of a field override holds, such as a `List` with a null element.
 - **Not supported:** generic case classes (`Box[T]`), also where the type parameter is inside a Java collection or
   an array (`Kennel[A <: Animal](pack: java.util.List[A])`), tuples and `Either` as parameters, Scala 3 `enum`s and
   their cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates; for `rdg[MyEnum]` a type

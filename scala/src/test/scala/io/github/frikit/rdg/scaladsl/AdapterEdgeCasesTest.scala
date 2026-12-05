@@ -54,6 +54,18 @@ class AdapterEdgeCasesTest extends munit.FunSuite {
     assert(messages(element).contains("An element of parameter 'values'"), messages(element))
   }
 
+  test("a default and the content of a field override's value are the caller's, and are passed as they are") {
+    assertEquals(rdg[NullDefault](using Rdg.seeded(1L)), NullDefault(null, null))
+    val withNull: Generator[List[String]] = () => List("good", null)
+    val tags = rdg[Tags](using session(_.objectOverride(classOf[Tags], "values", withNull)))
+    assertEquals(tags.values, List("good", null))
+  }
+
+  test("a null that a field override gives for an Option parameter is None") {
+    val optionals = rdg[Optionals](using session(_.objectOverride(classOf[Optionals], "first", nothing)))
+    assertEquals(optionals.first, None)
+  }
+
   test("core resolves arrays, generic ones included") {
     val arrays = rdg[Arrays](using Rdg.seeded(1L))
     assert(arrays.names.nonEmpty && arrays.lists.forall(_.isInstanceOf[java.util.List[?]]))

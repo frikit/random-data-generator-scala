@@ -17,7 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   parameters and to the elements of an `Option` or a collection alike, maps `Option`, `List`, `Vector`, `Seq`, `Set`,
   `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. After construction core fills a `var`
   that other code can set while it holds `0`, `false` or `null`; a `private var`, and any private field without a
-  setter, keeps what the class gave it. A generated `Set` is a
+  setter, keeps what the class gave it. A generated null fails unless the parameter is an `Option`, where it is
+  `None`; a default and the content of a field override's value are passed as they are. A generated `Set` is a
   `scala.collection.immutable.ListSet` and a generated `Map` a `VectorMap`, so they iterate in the order the seed
   gave their entries, the same in every JVM run, and print as `ListSet(...)` and `VectorMap(...)`; one that would
   lose an entry in conversion, as a `Map` whose keys core generated as the Java decimals `1.0` and `1.00`, fails
