@@ -120,6 +120,15 @@ class AdapterLimitsTest extends munit.FunSuite {
     assert(forTrait.getMessage.contains("Could not construct type at 'Payment'"), forTrait.getMessage)
     intercept[ObjectGenerationException](rdgGenerator[String](using Rdg.seeded(1L)).sample)
     intercept[ObjectGenerationException](rdgGenerator[Weekday](using Rdg.seeded(1L)).sample)
+    // A root whose class does not say what to generate fails before a generator is returned.
+    for (
+      attempt <- List(
+        () => rdgGenerator[List[String]],
+        () => rdgGenerator[Option[User]],
+        () => rdgGenerator[Either[String, Int]]
+      )
+    )
+      assertMentions(intercept[IllegalArgumentException](attempt()).getMessage, "rdg[A] sees only the class of A")
   }
 
   test("a sealed trait fails with core's message, since the JVM does not mark it sealed") {

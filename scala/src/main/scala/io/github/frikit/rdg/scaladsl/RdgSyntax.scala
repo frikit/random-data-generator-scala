@@ -55,8 +55,10 @@ private def ofRoot(failure: ObjectGenerationException, `type`: Class[?]): Boolea
 
 /**
  * The session's generator for `A`: the one that `rdg[A]` and `rdgList[A]` draw from with this session, so the three
- * share one stream. It is core's generator as it is: for an `A` that core does not build, its failure is core's
- * own, without the way out that `rdg[A]` and `rdgList[A]` add.
+ * share one stream. As with `rdg[A]`, an `A` whose class does not say what to generate, a Scala collection, an
+ * `Option`, a tuple or an `Either`, fails here with this module's `IllegalArgumentException` before a generator is
+ * returned. The generator it returns is core's as it is: a failure that it raises when it generates, for an `A`
+ * that core does not build, is core's own, without the way out that `rdg[A]` and `rdgList[A]` add.
  */
 def rdgGenerator[A](using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): Generator[A] =
   session.objectGenerator(runtimeClass(tag))
