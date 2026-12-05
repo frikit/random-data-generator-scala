@@ -58,7 +58,7 @@ class RdgSuiteTest extends AnyFunSuite {
     val replayed = Fixture.run(new TwoTestsFixture(pin = Some(42L)), Map(RdgSuite.SeedSetting -> 7L))
     assert(replayed.seeds == List(7L, 7L))
     val report = Fixture.run(new FailingFixture(pin = Some(42L))).reports.head
-    assert(report.contains("failed with pinned seed 42 (rdgSeed)."), report)
+    assert(report.contains("failed with seed 42, pinned by rdgSeed."), report)
     assert(report.contains("-Drdg.scalatest.seed=42"), report)
   }
 

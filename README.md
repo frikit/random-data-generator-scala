@@ -126,6 +126,9 @@ Replay with sbt: sbt 'testOnly demo.CheckoutSpec -- -t "rejects a duplicate cust
 Replay with Mill: mill app.test.testOnly 'demo.CheckoutSpec' -- -t "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864
 ```
 
+The first line always starts with `random-data-generator: test '<test>' of <suite> failed with seed <seed>`; it goes
+on with `, pinned by rdgSeed.` for the suite's pin and with `, set by <where>.` for a replay setting.
+
 The replay setting is `rdg.scalatest.seed` (ScalaTest's config map, then the system property, then
 `RDG_SCALATEST_SEED`) or `rdg.munit.seed` (the system property, then `RDG_MUNIT_SEED`). Both printed commands pass it
 as a framework argument, which reaches a forked test JVM too, and select the failing test alone: ScalaTest by its

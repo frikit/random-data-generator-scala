@@ -69,7 +69,7 @@ class RdgSuiteTest extends munit.FunSuite {
       Fixture.run(new TwoTestsFixture(Options(settings = Map(RdgSuite.SeedSetting -> "7"), pin = Some(42L))))
     assertEquals(replayed.seeds, List(7L, 7L))
     val report = Fixture.run(new FailingFixture(Options(pin = Some(42L)))).reports.head
-    assert(report.contains("failed with pinned seed 42 (rdgSeed)."), report)
+    assert(report.contains("failed with seed 42, pinned by rdgSeed."), report)
   }
 
   test("the replay setting is read from the system property, then the environment") {

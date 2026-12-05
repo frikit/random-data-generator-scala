@@ -37,6 +37,18 @@ class RdgTestSeedsTest extends munit.FunSuite {
     )
   }
 
+  test("the first line starts the same way however the seed was set") {
+    def firstLine(seed: RdgTestSeeds.Seed): String =
+      RdgTestSeeds.failureReport("demo.Suite", "adds", seed, Nil)
+    val start = "random-data-generator: test 'adds' of demo.Suite failed with seed 5"
+    assert(firstLine(RdgTestSeeds.Seed(5L, pinned = false, "random")).startsWith(s"$start. "))
+    assertEquals(firstLine(RdgTestSeeds.Seed(5L, pinned = true, "rdgSeed")), s"$start, pinned by rdgSeed.")
+    assertEquals(
+      firstLine(RdgTestSeeds.Seed(5L, pinned = true, "system property rdg.munit.seed")),
+      s"$start, set by system property rdg.munit.seed."
+    )
+  }
+
   test("only names that the quotes keep are quoted") {
     assertEquals(RdgTestSeeds.quoted("adds two numbers"), Some("\"adds two numbers\""))
     for (name <- List("", "it's", "a \"b\"", "a\\b", "$HOME", "a`b`", "two\nlines"))

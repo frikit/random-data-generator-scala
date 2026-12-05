@@ -38,6 +38,18 @@ class RdgTestSeedsTest extends AnyFunSuite {
     )
   }
 
+  test("the first line starts the same way however the seed was set") {
+    def firstLine(seed: RdgTestSeeds.Seed): String =
+      RdgTestSeeds.failureReport("demo.Suite", "adds", seed, Nil)
+    val start = "random-data-generator: test 'adds' of demo.Suite failed with seed 5"
+    assert(firstLine(RdgTestSeeds.Seed(5L, pinned = false, "random")).startsWith(s"$start. "))
+    assert(firstLine(RdgTestSeeds.Seed(5L, pinned = true, "rdgSeed")) == s"$start, pinned by rdgSeed.")
+    assert(
+      firstLine(RdgTestSeeds.Seed(5L, pinned = true, "config map entry rdg.scalatest.seed")) ==
+        s"$start, set by config map entry rdg.scalatest.seed."
+    )
+  }
+
   test("only names that the quotes keep are quoted") {
     assert(RdgTestSeeds.quoted("adds two numbers") == Some("\"adds two numbers\""))
     for (name <- List("", "it's", "a \"b\"", "a\\b", "$HOME", "a`b`", "two\nlines"))

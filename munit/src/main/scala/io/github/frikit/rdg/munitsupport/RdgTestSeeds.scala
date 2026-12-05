@@ -48,7 +48,8 @@ private[munitsupport] object RdgTestSeeds {
 
   /**
    * The failure report of a test: its seed, how to pin it in source, and one replay command per build tool, each a
-   * label and the command.
+   * label and the command. The first line starts with `random-data-generator: test '<test>' of <suite> failed with
+   * seed <seed>` however the seed was set: that text is promised to tools that read the report.
    */
   def failureReport(suite: String, test: String, seed: Seed, replays: List[(String, String)]): String = {
     val headline =
@@ -56,7 +57,7 @@ private[munitsupport] object RdgTestSeeds {
         s"random-data-generator: test '$test' of $suite failed with seed ${seed.value}. " +
           s"Override rdgSeed with Some(${seed.value}L) in the suite to pin it in source."
       else if (seed.source == "rdgSeed")
-        s"random-data-generator: test '$test' of $suite failed with pinned seed ${seed.value} (rdgSeed)."
+        s"random-data-generator: test '$test' of $suite failed with seed ${seed.value}, pinned by rdgSeed."
       else s"random-data-generator: test '$test' of $suite failed with seed ${seed.value}, set by ${seed.source}."
     (headline :: replays.map { case (tool, command) => s"Replay with $tool: $command" }).mkString(System.lineSeparator)
   }

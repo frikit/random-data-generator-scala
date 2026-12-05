@@ -24,8 +24,8 @@ The public API is:
   `private[munitsupport]`, such as `ScalaCaseClassAdapter`, are public on the JVM but not API, and no module calls
   such a declaration of another one, so each module works with every later release of the others in its major line;
 - the replay settings `rdg.scalatest.seed` and `rdg.munit.seed`, their variables `RDG_SCALATEST_SEED` and
-  `RDG_MUNIT_SEED`, and the first line of the failure report, `random-data-generator: test '<test>' of <suite> failed
-  with seed <seed>`;
+  `RDG_MUNIT_SEED`, and the start of the first line of the failure report, `random-data-generator: test '<test>' of
+  <suite> failed with seed <seed>`, whether the seed was random, the suite's pin or a replay setting;
 - the automatic module names of the three jars, `io.github.frikit.rdg.scala`, `io.github.frikit.rdg.scalatest` and
   `io.github.frikit.rdg.munit`.
 
