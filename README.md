@@ -100,7 +100,8 @@ parameter value, in any parameter list, is kept unless an override names the par
 gives a value of the parameter's declared Scala type, such as `Some("Ada")` for an `Option[String]`; a value of
 another type fails and names the parameter. A type override for a Scala type, such as
 `objectOverride(classOf[BigDecimal], generator)`, gives every value of that type: a parameter, and an element of an
-`Option` or a collection.
+`Option` or a collection. An override for the Java collection that such a parameter is generated as, such as
+`java.util.List`, comes first, as in core: its elements become the declared Scala type.
 
 ## ScalaTest and MUnit
 
@@ -176,8 +177,8 @@ These shapes fail with a message that names the limit and the way out, unless th
   length and unit, which gives a duration without meaning or fails the constructor's range check. Declare a
   `java.time.Duration`, which core generates, or register a type override for `FiniteDuration`.
 - **No generated nulls.** A null for a parameter that is not an `Option`, or for an element of a mapped collection,
-  fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option` parameter it is
-  `None`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels by default); raise it for
+  fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option`, as a parameter or
+  inside a collection, it is `None`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels by default); raise it for
   deeper case classes. Two values are yours and are passed as they are: a parameter's default, `= null` included,
   and what the value of a field override holds, such as a `List` with a null element.
 - **Not supported:** generic case classes (`Box[T]`), also where the type parameter is inside a Java collection or

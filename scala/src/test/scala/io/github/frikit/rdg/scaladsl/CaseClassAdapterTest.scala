@@ -153,6 +153,44 @@ class CaseClassAdapterTest extends munit.FunSuite {
     assertEquals(rdg[Shapes](using square).shapes, Vector(Shape.Square, Shape.Square))
   }
 
+  test("an override for the Java collection gives the elements, which become the declared Scala type") {
+    val javaList: Generator[java.util.List[?]] = () => java.util.List.of(new java.math.BigDecimal("12.00"))
+    val both = session(
+      4L,
+      _.objectOverride(
+        classOf[java.util.List[?]],
+        javaList
+      ).objectOverride(classOf[BigDecimal], constant(BigDecimal(7)))
+    )
+    val report = rdg[AmountReport](using both)
+    // Read as a Scala BigDecimal: an element of another class would fail here, not at construction.
+    assertEquals(report.batch.map(_.bigDecimal), List(new java.math.BigDecimal("12.00")))
+    assertEquals(report.single, BigDecimal(7), "the parameter itself still takes the type override")
+
+    val optionals: Generator[java.util.List[?]] = () => java.util.List.of(java.util.Optional.of("java"))
+    val nested = session(
+      4L,
+      _.objectOverride(classOf[java.util.List[?]], optionals).objectOverride(classOf[Option[?]], constant(Some("x")))
+    )
+    assertEquals(rdg[OptionalTags](using nested).nested.map(_.map(_.length)), List(Some(4)))
+
+    // A class without a Java counterpart is passed as the enclosing override gave it.
+    val shapes: Generator[java.util.List[?]] = () => java.util.List.of(Shape.Square)
+    val enums = session(
+      4L,
+      _.objectOverride(classOf[java.util.List[?]], shapes).objectOverride(classOf[Shape], constant(Shape.Square))
+    )
+    assertEquals(rdg[Shapes](using enums).shapes.map(_.ordinal), Vector(Shape.Square.ordinal))
+  }
+
+  test("a null that a type override gives for an Option inside a collection is None, and for another class fails") {
+    val noOption = session(4L, _.collectionSize(2, 2).objectOverride(classOf[Option[?]], constant(null)))
+    assertEquals(rdg[OptionalTags](using noOption).nested, List(None, None))
+    val noShape = session(4L, _.collectionSize(2, 2).objectOverride(classOf[Shape], constant(null)))
+    val failure = messages(intercept[Exception](rdg[Shapes](using noShape)))
+    assert(failure.contains("An element of parameter 'shapes'") && failure.contains("resolved to null"), failure)
+  }
+
   test("an override of an Option or a collection parameter gives the Scala value as it is") {
     val config = session(
       4L,

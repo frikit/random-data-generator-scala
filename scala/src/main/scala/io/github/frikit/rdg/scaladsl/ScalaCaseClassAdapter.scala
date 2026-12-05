@@ -46,7 +46,8 @@ import scala.jdk.CollectionConverters.*
  *     A `Set` or a `Map` that would lose an entry, because two entries that are distinct for core are equal as
  *     Scala values, fails. A class with a type override is not mapped, at any depth of the parameter's type: core
  *     is asked for the Scala class and gives the override's value, so the override applies to an element of an
- *     `Option` or a collection as it does to a parameter.
+ *     `Option` or a collection as it does to a parameter. An override for the enclosing Java collection comes
+ *     first, as in core, and its elements are converted as they are without the type override.
  *
  * The holder fields of `lazy val`s and the private fields that no setter writes, in the class and its superclasses,
  * are named to the context, so core does not fill them after construction: a `private var` keeps what the class
@@ -353,14 +354,37 @@ private[scaladsl] object ScalaTypes {
     // apply to a BigDecimal parameter and not to the elements of a List[BigDecimal], which are asked for as Java
     // decimals.
     case parameterized: ParameterizedType if site.overridden(parameterized.getRawType.asInstanceOf[Class[?]]) =>
-      Mapping(parameterized, parameterized.getRawType.asInstanceOf[Class[?]], checked(_, site, topLevel))
-    case plain: Class[?] if site.overridden(plain) => Mapping(plain, plain, checked(_, site, topLevel))
+      overriddenMapping(parameterized, parameterized.getRawType.asInstanceOf[Class[?]], site, topLevel)
+    case plain: Class[?] if site.overridden(plain) => overriddenMapping(plain, plain, site, topLevel)
     case parameterized: ParameterizedType => parameterizedMapping(parameterized, site, topLevel)
     case plain: Class[?] => plainMapping(plain, site, topLevel)
     case _: TypeVariable[?] => fail(ScalaLimits.generic(site.owner, site.name, declared))
     case other =>
       refuseTypeVariable(other, site)
       Mapping(other, rawClass(other), value => checked(value, site, topLevel))
+  }
+
+  /**
+   * The mapping of a class that has a type override: core is asked for the Scala class. What comes back is the
+   * override's value, of that class; or null, which is None for an Option as it is for an Option parameter; or,
+   * when an override for the enclosing Java collection gave the collection with its elements, an element of the
+   * class that core generates without the type override, which is converted as it is without one.
+   */
+  private def overriddenMapping(declared: Type, raw: Class[?], site: Site, topLevel: Boolean): Mapping = {
+    // Built only when it is needed: a class that is generated through the override alone, such as a Scala 3 enum,
+    // has no mapping without it.
+    lazy val ordinary = declared match {
+      case parameterized: ParameterizedType => parameterizedMapping(parameterized, site, topLevel)
+      case _ => plainMapping(raw, site, topLevel)
+    }
+    Mapping(
+      declared,
+      raw,
+      value =>
+        if (value == null && raw == classOf[Option[?]]) None
+        else if (value == null || raw.isInstance(value) || javaClassOf(raw).isEmpty) checked(value, site, topLevel)
+        else ordinary.back(value)
+    )
   }
 
   /**
