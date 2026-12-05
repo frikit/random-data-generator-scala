@@ -108,6 +108,11 @@ class CaseClassShapesTest extends munit.FunSuite {
     assert(dependent.forall(value => value.both._2 == value.both._1 + 1), dependent.map(_.both).toString)
   }
 
+  test("a later parameter of a primitive or an array type that is no field is generated") {
+    val values = rdgList[LaterPlain](20)(using Rdg.seeded(6L))
+    assert(values.map(_.total).distinct.size > 1, values.map(_.total).toString)
+  }
+
   test("a trait-typed using parameter kept as a field fails with core's message") {
     val failure = intercept[Exception](rdg[UsingField](using Rdg.seeded(6L)))
     assert(messages(failure).contains("No generator is registered"), messages(failure))

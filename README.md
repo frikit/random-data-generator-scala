@@ -174,8 +174,8 @@ These shapes fail with a message that names the limit and the way out, unless th
   keys, fails and names the parameter, since it would be smaller than its `@Size` or `collectionSize`. Only an
   override gives such values; core's own decimals keep one scale.
 - **Later parameter lists** are generated like the first; a given instance is never looked up. A parameter of a
-  concrete type is generated, `using` or not; one whose type is a trait or an abstract class fails with this module's
-  message, or with core's "No generator is registered" when it is also a field (`using val`).
+  concrete type, a primitive or an array is generated, `using` or not; one whose type is a trait or an abstract class
+  fails with this module's message, or with core's "No generator is registered" when it is also a field (`using val`).
 - **Sealed traits** fail with core's "Unsupported type … No generator is registered" message, because the JVM does
   not mark a Scala sealed trait; register a type override (`objectOverride(classOf[Payment], generator)`).
 - **A class that is not a case class** is built by core alone, so an `Option` or a Scala collection in it fails with

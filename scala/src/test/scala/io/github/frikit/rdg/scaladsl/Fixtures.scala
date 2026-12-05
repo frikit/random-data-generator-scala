@@ -155,6 +155,11 @@ final case class UsingField(label: String)(using val ordering: Ordering[String])
 
 final case class TwoDefaults(a: String = "A")(val b: String = "B")
 
+/** Later parameters that are no fields: the body reads them once, so the class keeps none of them. */
+final case class LaterPlain(label: String)(count: Int, names: Array[String]) {
+  val total: Int = count + names.length
+}
+
 enum Color extends java.lang.Enum[Color] {
   case Red, Green, Blue
 }

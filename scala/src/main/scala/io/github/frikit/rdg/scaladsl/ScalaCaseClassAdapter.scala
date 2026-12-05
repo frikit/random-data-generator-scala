@@ -190,7 +190,9 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
       default match {
         case Some(getter) if !javaRaw.exists(context.hasExplicitOverride(name, _)) => invoke(getter)
         case _ =>
-          val abstractType = raw.isInterface || Modifier.isAbstract(raw.getModifiers)
+          // A primitive and an array carry the abstract modifier too, and core generates both.
+          val abstractType =
+            !raw.isPrimitive && !raw.isArray && (raw.isInterface || Modifier.isAbstract(raw.getModifiers))
           if (javaRaw.isEmpty && abstractType && !caseFields.contains(name))
             fail(ScalaLimits.usingParameter(owner, name, raw))
           // A case class that contains itself: refused before core is asked, since core would break the cycle.
