@@ -149,6 +149,12 @@ private[scaladsl] object ScalaLimits {
     s"Cannot build ${owner.getName}: it has $count constructors, and this version builds a case class through its " +
       "only constructor."
 
+  def sameName(owner: Class[?], name: String, declaring: List[Class[?]]): String =
+    s"Cannot build ${owner.getName}: ${declaring.map(_.getName).mkString(" and ")} each declare a field '$name', " +
+      "and they do not get the same treatment: one is its class's own state, which is left as the class set it, " +
+      "and the other a property, which is filled; or both are private and one setter stands for both. Core tells " +
+      "the fields of an object apart by their names only, so it would fill both or neither. Rename one of the fields."
+
   def innerClass(owner: Class[?]): String =
     s"Cannot build ${owner.getName}: it is an inner class, whose constructor needs an instance of the enclosing " +
       "class. Declare it at the top level or in an object."

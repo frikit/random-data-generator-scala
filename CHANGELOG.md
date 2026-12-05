@@ -20,7 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. After construction core fills a `var`
   that other code can set while it holds `0`, `false` or `null`; a `private var`, and any private field without a
   setter, keeps what the class gave it; a setter is an instance method `name_=` or `setName` that other code can
-  call, with one parameter of the field's type, and an interface may give it. A generated null fails unless it is
+  call, with one parameter of the field's type, and an interface may give it. Two fields of one name, in the
+  case class and a superclass, that are not both the class's own state or both properties fail with a message that
+  names both classes, since core tells fields apart by name only. A generated null fails unless it is
   for an `Option`, as a parameter or inside a collection, where it is `None`; a default and the content of a field
   override's value are passed as they are. An override for the Java collection that a parameter is generated as
   comes before a type override for its elements, and its elements become the declared Scala type. A generated

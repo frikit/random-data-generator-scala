@@ -51,7 +51,8 @@ import scala.jdk.CollectionConverters.*
  *
  * The holder fields of `lazy val`s and the private fields that no setter writes, in the class and its superclasses,
  * are named to the context, so core does not fill them after construction: a `private var` keeps what the class
- * gave it, and a `var` that other code can set is still filled while it holds `0`, `false` or `null`. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
+ * gave it, and a `var` that other code can set is still filled while it holds `0`, `false` or `null`. Two fields of one name
+ * that would need different answers fail, since core knows a field by its name. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
  * or an array, fails before core is asked: core breaks such a cycle with an instance it has already built or with
  * null, which gives values of shared instances without end. A cycle through a class that core builds itself, such as
  * a Java bean, core cuts with null, which fails as a null parameter. A null that core generates or that an override
@@ -114,11 +115,26 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
       !Modifier.isStatic(method.getModifiers) && !Modifier.isPrivate(method.getModifiers) &&
       method.getParameterCount == 1
     }
+    def kept(field: Field) = isLazyHolder(field.getName) || isOwnState(field, setters)
+    // Core knows a field by its name alone, so two fields of one name, in a class and a superclass, get one answer.
+    // That is right when both are kept or both are filled. It is not when one is the class's own state and the
+    // other a property, nor when both are private and count as settable, since a setter writes one of them and
+    // does not say which. Neither is guessed. A field of a parameter's name is no case: the constructor sets it,
+    // and core fills no field of that name.
+    val parameterNames = parameters.map(_.getName).toSet
     instanceFields
-      .filter(field => isLazyHolder(field.getName) || isOwnState(field, setters))
-      .map(_.getName)
-      .distinct
-      .foreach(name => context.isExcluded(name))
+      .filterNot(field => Modifier.isFinal(field.getModifiers) || parameterNames(field.getName))
+      .groupBy(_.getName)
+      .values
+      .foreach { sameName =>
+        val (own, filled) = sameName.partition(kept)
+        val unclear =
+          if (own.nonEmpty) own.take(1) ++ filled.take(1)
+          else filled.filter(field => Modifier.isPrivate(field.getModifiers)).take(2)
+        if (unclear.size == 2)
+          fail(ScalaLimits.sameName(owner, unclear.head.getName, unclear.map(_.getDeclaringClass)))
+      }
+    instanceFields.filter(kept).map(_.getName).distinct.foreach(name => context.isExcluded(name))
     val caseFields =
       owner.getDeclaredFields.filterNot(field => Modifier.isStatic(field.getModifiers)).map(_.getName).toSet
     val fieldsByName = instanceFields.groupBy(_.getName).view.mapValues(_.head).toMap

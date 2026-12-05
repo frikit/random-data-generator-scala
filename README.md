@@ -215,6 +215,11 @@ These shapes fail with a message that names the limit and the way out, unless th
   Java bean property and a field that is not private are filled, a private field without a setter is not. A setter
   is an instance method `setName` (or the `name_=` of a `var`) that other code can call, with one parameter of the
   field's type; an interface may give it.
+- **Two fields of one name**, in a case class and a superclass, fail when they need different treatment: one is
+  its class's own state and the other a property (a superclass with a private `memo` and a case class with
+  `var memo`), or both are private and one setter stands for both. Core tells the fields of an object apart by
+  their names only, so it would fill both or neither; the failure names both classes. Rename one of the fields. A
+  constructor parameter of a superclass field's name is fine: the constructor sets it.
 - **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
 - **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); a
   ScalaTest suite with a fixture parameter (`FixtureAnyFunSuite` and the other `FixtureAny*` styles) has the session

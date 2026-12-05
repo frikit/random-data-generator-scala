@@ -73,7 +73,9 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     `context.isExcluded`, so core does not fill it after construction; names each private field that no setter
     writes (`isOwnState`: no instance method `name_=` or `setName` that other code can call, with one parameter
     that takes the field's type, in the class, its superclasses or its interfaces; or an expanded name with `$$`)
-    the same way, since it is the class's own state; and
+    the same way, since it is the class's own state; fails (`ScalaLimits.sameName`) for two fields of one name,
+    neither final nor of a parameter's name, of which one is own state and the other is not, or which are both
+    private and settable, because core's `constructorMembers` is a set of names and has one answer for both; and
     resolves each parameter by
     `Parameter.getName`, never by field order, in order, because the default getter of a later parameter list takes
     the earlier arguments. An excluded parameter takes its default, else `None` for an `Option`, else fails. A

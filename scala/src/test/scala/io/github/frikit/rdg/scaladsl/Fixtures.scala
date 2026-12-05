@@ -151,6 +151,20 @@ final case class FromBean(id: Int) extends BeanBase
 
 final case class FromTitled(id: Int) extends TitledBase
 
+/** The case class brings the interface whose default method sets the superclass's private field. */
+final case class TitledHere(id: Int) extends TitleKeeper with Titled
+
+/** A property of the name of a private field of the superclass: of another type, and of the same. */
+final case class ShadowsNumber(id: Int) extends HiddenNumber {
+  var memo: String = null
+}
+final case class ShadowsText(id: Int) extends HiddenText {
+  var memo: String = null
+}
+
+/** A constructor parameter of that name: the constructor sets it, and core fills no field of a parameter's name. */
+final case class ParameterShadows(var memo: String) extends HiddenText
+
 /** Private vars beside methods that are named like their setters and are none. */
 final case class Lookalikes(id: Int) {
   private var memo: String = null

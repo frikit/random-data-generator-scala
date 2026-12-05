@@ -111,6 +111,26 @@ class CaseClassShapesTest extends munit.FunSuite {
     assert(values.exists(_.getSize != 0), values.map(_.getSize).toString)
   }
 
+  test("a setter that the case class brings with an interface makes the superclass's field settable") {
+    val values = rdgList[TitledHere](10)(using Rdg.seeded(42L))
+    assert(values.forall(_.getTitle != null), values.map(_.getTitle).toString)
+  }
+
+  test("a property of the name of a superclass's private field is refused, and both classes are named") {
+    for (
+      attempt <- List(() => rdg[ShadowsNumber](using Rdg.seeded(42L)), () => rdg[ShadowsText](using Rdg.seeded(42L)))
+    ) {
+      val message = messages(intercept[Exception](attempt()))
+      assert(message.contains("each declare a field 'memo'"), message)
+      assert(message.contains("io.github.frikit.rdg.scaladsl.Shadows"), message)
+      assert(message.contains("io.github.frikit.rdg.scaladsl.Hidden"), message)
+      assert(message.contains("Rename one of the fields"), message)
+    }
+    // A constructor parameter of that name is set by the constructor, and the superclass's field is left alone.
+    val values = rdgList[ParameterShadows](10)(using Rdg.seeded(42L))
+    assert(values.forall(value => value.memo != null && value.hidden == null), values.toString)
+  }
+
   test("a later parameter list is generated like the first, and a default there is kept") {
     given Rdg = Rdg.seeded(6L)
     assert(rdg[UsingConcrete].settings.isInstanceOf[Settings])
