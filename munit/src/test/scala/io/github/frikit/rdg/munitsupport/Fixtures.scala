@@ -177,6 +177,42 @@ class SiblingNamesFixture(fails: Boolean) extends Fixture(Options()) {
   }
 }
 
+/**
+ * Tests whose names MUnit's runner does not take as they are: it numbers the second of two tests of one name, and
+ * writes a character that cannot be seen, such as a tab, as its escape. Each replay selects one of them.
+ */
+class RunnerNamesFixture(fails: String) extends Fixture(Options()) {
+  def this() = this(sys.props.getOrElse("rdg.test.fails", ""))
+  var suiteSetups = 0
+  override def beforeAll(): Unit = suiteSetups += 1
+  test("same") {
+    record()
+  }
+  test("same") {
+    record()
+    if (fails == "second") fail("simulated")
+  }
+  test("with a\ttab") {
+    record()
+    if (fails == "tab") fail("simulated")
+  }
+}
+
+/** A suite that gives its tests once only, so the name the runner gives a test cannot be looked up afterwards. */
+class TestsOnceFixture extends Fixture(Options()) {
+  private var asked = false
+  override def munitTests(): Seq[Test] =
+    if (asked) Nil
+    else {
+      asked = true
+      super.munitTests()
+    }
+  test("fails") {
+    record()
+    fail("simulated")
+  }
+}
+
 /** The same suite as a nested class, whose name holds a `$`. */
 object Nested {
   class SiblingNamesFixture(fails: Boolean) extends io.github.frikit.rdg.munitsupport.SiblingNamesFixture(fails) {

@@ -111,15 +111,16 @@ trait RdgSuite extends munit.FunSuite {
    * failure is looked for: around the test as the suite's test transforms have left it, and in the teardown that
    * the runner chains to it. A subclass that overrides it should build on `super.munitTests()`.
    */
-  override def munitTests(): Seq[Test] = super.munitTests().map(reporting)
+  override def munitTests(): Seq[Test] = super.munitTests().zipWithIndex.map(reporting)
 
-  private def reporting(test: Test): Test = test.withBody { () =>
+  private def reporting(test: Test, index: Int): Test = test.withBody { () =>
     rdgStarted.set(None)
     // The first failure decides, and is the only one looked at: the test's own, or else its teardown's. A test
     // that failed before its session existed has no seed to report.
     val decided = new AtomicBoolean(false)
     def failed(failure: Throwable): Unit =
-      if (decided.compareAndSet(false, true)) rdgStarted.get.foreach(seed => reportFailure(failure, test.name, seed))
+      if (decided.compareAndSet(false, true))
+        rdgStarted.get.foreach(seed => reportFailure(failure, test.name, index, seed))
     val result: Future[Any] =
       try test.body()
       catch {
@@ -137,19 +138,29 @@ trait RdgSuite extends munit.FunSuite {
    * Reports a failure, unless it is what MUnit takes as a skipped test: a failed assumption, also as the cause of
    * an exception that MUnit unwraps.
    */
-  private def reportFailure(failure: Throwable, test: String, seed: RdgTestSeeds.Seed): Unit =
+  private def reportFailure(failure: Throwable, test: String, index: Int, seed: RdgTestSeeds.Seed): Unit =
     munit.Exceptions.rootCause(failure) match {
       case _: org.junit.internal.AssumptionViolatedException => ()
-      case _ => rdgReport(report(test, seed))
+      case _ => rdgReport(report(test, index, seed))
     }
 
-  private def report(test: String, seed: RdgTestSeeds.Seed): String = {
+  /**
+   * The name that MUnit's runner gives the test at `index` of [[munitTests]], if it can be told. It is not always
+   * the test's own: the runner numbers the later tests of one name (`name-1`) and writes a character that cannot
+   * be seen as its escape. A runner made for the purpose tells it, and runs nothing of the suite.
+   */
+  private def runnerName(index: Int): Option[String] =
+    try Option(new munit.MUnitRunner(getClass, this).getDescription().getChildren.get(index).getMethodName)
+    catch { case NonFatal(_) => None }
+
+  private def report(test: String, index: Int, seed: RdgTestSeeds.Seed): String = {
     val suite = getClass.getName
-    // MUnit selects a test by a glob that has to match all of <suite>.<test>, with * as its one wildcard. The whole
-    // name selects this test alone; a * in the test's own name stays a wildcard, and matches the name too. The name
-    // of a nested or an anonymous class holds $, which the quotes cannot hold: the wildcard stands for it.
-    val selector = s"${suite.replace('$', '*')}.$test"
-    val arguments = RdgTestSeeds.quoted(selector).map(name => s"$name ").getOrElse("") +
+    // MUnit selects a test by a glob that has to match all of <suite>.<test>, with * as its one wildcard and the
+    // test under the name the runner gives it. The whole name selects this test alone; a * in the test's own name
+    // stays a wildcard, and matches the name too. The name of a nested or an anonymous class holds $, which the
+    // quotes cannot hold: the wildcard stands for it. Without a name that the quotes can hold, the whole suite runs.
+    val selector = runnerName(index).map(name => s"${suite.replace('$', '*')}.$name")
+    val arguments = selector.flatMap(RdgTestSeeds.quoted).map(name => s"$name ").getOrElse("") +
       s"-D${RdgSuite.SeedSetting}=${seed.value}"
     val millModule = RdgTestSeeds.millTestModule(rdgEnvironment, rdgSystemProperty("user.dir").getOrElse(""))
     RdgTestSeeds.failureReport(

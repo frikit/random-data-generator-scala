@@ -39,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `random-data-generator-scala_3` but the public `Rdg`, so the two can be upgraded apart.
 - `io.github.frikit:random-data-generator-munit_3`, a new module: the same `RdgSuite` for MUnit's `FunSuite`, seeded
   by `rdg.munit.seed` (system property, or `RDG_MUNIT_SEED`). Its replay commands select the test as
-  `"<suite>.<test>"`; a test whose `afterEach` fails after it passed is reported, also under a test transform of
+  `"<suite>.<test>"`, under the name MUnit's runner gives it (`<test>-1` for the second of two tests of one name); a test whose `afterEach` fails after it passed is reported, also under a test transform of
   the suite itself, and one that an assumption skips is not. Like the ScalaTest module it has its own seed contract and calls only the public `Rdg`.
 - The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), whose
   changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).

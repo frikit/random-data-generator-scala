@@ -153,6 +153,9 @@ class RdgSuiteTest extends munit.FunSuite {
     assertEquals((skipped.values.size, skipped.failures, skipped.reports), (1, Nil, Nil))
   }
 
+  /** What follows `--` in the sbt replay command of a report. */
+  private val SbtCommand = """Replay with sbt: sbt 'testOnly \S+ -- ([^']*)'""".r
+
   private def teardownFails(): Unit = throw new IllegalStateException("simulated teardown failure")
 
   test("a teardown that fails is reported under a test transform of the suite, whatever it does with the body") {
@@ -203,20 +206,61 @@ class RdgSuiteTest extends munit.FunSuite {
   }
 
   /** The names of the tests that MUnit's test framework runs for these arguments after `--`. */
-  private def selectedBy(suite: Class[?], arguments: String*): List[String] = {
+  private def selectedBy(suite: Class[?], arguments: String*): List[String] = ranBy(suite, arguments*).map(_._1)
+
+  /** The tests that MUnit's test framework runs for these arguments after `--`, each with how it ended. */
+  private def ranBy(suite: Class[?], arguments: String*): List[(String, sbt.testing.Status)] = {
     val framework = new munit.Framework
-    val runner = framework.runner(arguments.toArray, Array.empty, getClass.getClassLoader)
-    val names = scala.collection.mutable.ListBuffer.empty[String]
+    // Without loggers the framework prints the failures of the fixture itself.
+    val runner = framework.runner(("--logger=sbt" +: arguments).toArray, Array.empty, getClass.getClassLoader)
+    val ran = scala.collection.mutable.ListBuffer.empty[(String, sbt.testing.Status)]
     val handler: sbt.testing.EventHandler = event =>
       event.selector match {
-        case test: sbt.testing.TestSelector => names += test.testName
+        case test: sbt.testing.TestSelector => ran += test.testName -> event.status
         case _ => ()
       }
     val task =
       new sbt.testing.TaskDef(suite.getName, framework.munitFingerprint, false, Array(new sbt.testing.SuiteSelector))
     try runner.tasks(Array(task)).foreach(_.execute(handler, Array.empty))
     finally runner.done()
-    names.toList
+    ran.toList
+  }
+
+  /** The tests that the sbt replay command of `report` runs, with the suite failing as `fails` says. */
+  private def replayed(suite: Class[?], report: String, fails: String): List[(String, sbt.testing.Status)] = {
+    val SbtCommand(arguments) = SbtCommand.findFirstIn(report).getOrElse(fail(report)): @unchecked
+    val selectors = arguments.split(' ').toList.filterNot(_.startsWith("-D")).map(_.stripPrefix("\"").stripSuffix("\""))
+    sys.props("rdg.test.fails") = fails
+    try ranBy(suite, selectors*)
+    finally sys.props.remove("rdg.test.fails")
+  }
+
+  test("the replay command selects the failing one of two tests of one name, by the name MUnit runs it under") {
+    import sbt.testing.Status.{Failure, Success}
+    val suite = classOf[RunnerNamesFixture]
+    val fixture = new RunnerNamesFixture("second")
+    val run = Fixture.run(fixture)
+    assertEquals(run.reports.size, 1)
+    assert(run.reports.head.contains("test 'same' of"), run.reports.head)
+    assert(run.reports.head.contains(s"""-- "${suite.getName}.same-1" -D"""), run.reports.head)
+    assertEquals(replayed(suite, run.reports.head, fails = "second"), List(s"${suite.getName}.same-1" -> Failure))
+    assertEquals(replayed(suite, run.reports.head, fails = ""), List(s"${suite.getName}.same-1" -> Success))
+    assertEquals(fixture.suiteSetups, 1, "looking the name up runs nothing of the suite")
+  }
+
+  test("the replay command runs the whole suite when the quotes cannot hold the name MUnit runs the test under") {
+    import sbt.testing.Status.{Failure, Success}
+    val suite = classOf[RunnerNamesFixture]
+    val run = Fixture.run(new RunnerNamesFixture("tab"))
+    assertEquals(run.reports.size, 1)
+    assert(run.reports.head.contains(s"sbt 'testOnly ${suite.getName} -- -D"), run.reports.head)
+    val names = List("same", "same-1", "with a\\ttab").map(name => s"${suite.getName}.$name")
+    assertEquals(replayed(suite, run.reports.head, fails = "tab"), names.zip(List(Success, Success, Failure)))
+
+    // The name cannot be told at all: the suite gives no tests when it is asked again.
+    val once = Fixture.run(new TestsOnceFixture)
+    assertEquals(once.reports.size, 1)
+    assert(once.reports.head.contains(s"sbt 'testOnly ${classOf[TestsOnceFixture].getName} -- -D"), once.reports.head)
   }
 
   test("the replay command selects the failing test only, also when another test's name ends with its name") {

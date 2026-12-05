@@ -153,7 +153,11 @@ MUnit's runner derives from it (`MUnitRunner.runTestBody`: the body's outcome, t
 failure decides, so a test is reported once, with the seed that the transform left for the running test
 (`rdgStarted`, one place for the suite, since MUnit runs a suite's tests one after the other and a transform may
 run the body on another thread); a test that failed before its session existed has none. If a later MUnit chained
-the teardown otherwise, the teardown's report would be lost and `RdgSuiteTest` would fail. MUnit runs a synchronous body on the calling thread (its
+the teardown otherwise, the teardown's report would be lost and `RdgSuiteTest` would fail. The replay commands
+select the test by the name that MUnit's runner gives it, which is not always the test's own: the runner numbers
+the later tests of one name and escapes a character that cannot be seen. `runnerName` asks a `MUnitRunner` made for
+the purpose, by the test's position in `munitTests()`; where it cannot tell, or the quotes cannot hold the name, the
+commands run the whole suite. MUnit runs a synchronous body on the calling thread (its
 execution context is parasitic), so the session is visible there. Its `inline given` and seams are those of the
 ScalaTest trait, and its `RdgTestSeeds.scala`, `private[munitsupport]`, is the ScalaTest module's.
 
