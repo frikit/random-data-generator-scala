@@ -54,6 +54,41 @@ class CollectionConversionTest extends munit.FunSuite {
     }
   }
 
+  /** Java decimals that differ in scale only: distinct for core's collections, equal as Scala BigDecimals. */
+  private def sameAmounts(): Rdg = {
+    var calls = 0
+    val prices: Generator[java.math.BigDecimal] = () => {
+      calls += 1
+      new java.math.BigDecimal(if (calls % 2 == 1) "1.0" else "1.00")
+    }
+    Rdg(
+      GeneratorConfig.builder().seed(42L).collectionSize(2, 2).objectOverride(classOf[java.math.BigDecimal], prices)
+        .build()
+    )
+  }
+
+  private def messages(failure: Throwable): String =
+    Iterator.iterate(failure)(_.getCause).takeWhile(_ != null).map(_.getMessage).mkString(" <- ")
+
+  test("a Map whose keys core generated as distinct but that are equal as Scala values fails, naming the parameter") {
+    val failure = messages(intercept[Exception](rdg[QuoteBook](using sameAmounts())))
+    assert(failure.contains("parameter 'quotes' of io.github.frikit.rdg.scaladsl.QuoteBook"), failure)
+    assert(failure.contains("core generated 2") && failure.contains("only 1"), failure)
+  }
+
+  test("a Set whose elements are equal as Scala values fails too") {
+    val failure = messages(intercept[Exception](rdg[PriceSet](using sameAmounts())))
+    assert(failure.contains("parameter 'prices' of io.github.frikit.rdg.scaladsl.PriceSet"), failure)
+    assert(failure.contains("core generated 2") && failure.contains("only 1"), failure)
+  }
+
+  test("core's own decimals keep one scale, so a Set or a Map of them keeps every entry") {
+    val config = GeneratorConfig.builder().seed(9L).collectionSize(8, 8).build()
+    given Rdg = Rdg(config)
+    assert(rdgList[PriceSet](40).forall(_.prices.size == 8))
+    assert(rdgList[QuoteBook](40).forall(_.quotes.size == 8))
+  }
+
   test("seed 5 gives these enum constants in this order, in every JVM") {
     val config = GeneratorConfig.builder().seed(5L).collectionSize(7, 7).build()
     val rota = rdg[Rota](using Rdg(config))

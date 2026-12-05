@@ -114,6 +114,8 @@ enum Weekday extends java.lang.Enum[Weekday] {
 }
 final case class Rota(days: Set[Weekday], shifts: Map[Weekday, String])
 final case class Labelled(labels: Set[String], byLabel: Map[String, java.lang.Integer])
+final case class QuoteBook(quotes: Map[BigDecimal, String])
+final case class PriceSet(prices: Set[BigDecimal])
 final case class LabelledInherited(
     labels: scala.collection.Set[String],
     byLabel: scala.collection.Map[String, java.lang.Integer]

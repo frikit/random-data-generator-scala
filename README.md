@@ -168,6 +168,10 @@ These shapes fail with a message that names the limit and the way out, unless th
 - **`BigDecimal` and `BigInt`** are mapped as a parameter and inside `Option`, `List`, `Vector`, `Seq`, `Set` and
   `Map`; elsewhere, as in `Array[BigDecimal]` or `java.util.List[BigDecimal]`, core fails with "requires one
   unambiguous declared constructor".
+- **A `Set` or a `Map` never loses an entry in conversion.** Entries that core generated as distinct can be equal as
+  Scala values: the Java decimals `1.0` and `1.00` are one Scala `BigDecimal`. Such a `Set`, or a `Map` with such
+  keys, fails and names the parameter, since it would be smaller than its `@Size` or `collectionSize`. Only an
+  override gives such values; core's own decimals keep one scale.
 - **Later parameter lists** are generated like the first; a given instance is never looked up. A parameter of a
   concrete type is generated, `using` or not; one whose type is a trait or an abstract class fails with this module's
   message, or with core's "No generator is registered" when it is also a field (`using val`).

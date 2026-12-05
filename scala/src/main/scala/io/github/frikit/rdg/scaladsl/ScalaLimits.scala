@@ -83,6 +83,13 @@ private[scaladsl] object ScalaLimits {
       "version does not map; it maps List, Vector, Seq, Set and Map, immutable or scala.collection. " +
       s"Use one of them, or $overrideHint."
 
+  def lostEntries(owner: Class[?], name: String, generated: Int, kept: Int): String =
+    s"Cannot generate ${parameter(owner, name)}: core generated $generated distinct entries for a Set or a Map of " +
+      s"it, but only $kept are distinct as the Scala values they are converted to, as the Java decimals 1.0 and " +
+      "1.00 are one Scala BigDecimal, so the collection would be smaller than the size that was asked for. Generate " +
+      "entries that differ as Scala values, declare the Java type, such as Set[java.math.BigDecimal], or " +
+      s"$overrideHint."
+
   def usingParameter(owner: Class[?], name: String, raw: Class[?]): String =
     s"Cannot generate ${parameter(owner, name)}: it is no field of the case class, so it belongs to a later " +
       s"parameter list, and its type ${raw.getName} is a trait or an abstract class, as a using parameter's " +

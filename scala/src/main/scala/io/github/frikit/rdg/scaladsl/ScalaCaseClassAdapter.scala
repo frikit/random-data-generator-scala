@@ -43,6 +43,8 @@ import scala.jdk.CollectionConverters.*
  *     `java.util.Optional`, `List`, `Vector`, `Seq`, `Set` and `Map` as the Java collections, `BigDecimal` and
  *     `BigInt` as the Java numbers, and converted back. A `Set` becomes a `ListSet` and a `Map` a `VectorMap`, which
  *     iterate in the order core generated their entries in, so the same seed gives the same order in every JVM run.
+ *     A `Set` or a `Map` that would lose an entry, because two entries that are distinct for core are equal as
+ *     Scala values, fails.
  *
  * The holder fields of `lazy val`s, in the class and its superclasses, are named to the context, so core does not
  * fill them. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
@@ -259,8 +261,8 @@ private[scaladsl] object ScalaTypes {
 
   private sealed trait Kind
   private case object Optional extends Kind
-  private final case class Sequence(build: Iterator[Object] => Object) extends Kind
-  private final case class Keyed(build: Iterator[(Object, Object)] => Object) extends Kind
+  private final case class Sequence(build: Iterator[Object] => Iterable[Object]) extends Kind
+  private final case class Keyed(build: Iterator[(Object, Object)] => Iterable[(Object, Object)]) extends Kind
 
   private final case class Container(scala: Class[?], java: Class[?], kind: Kind)
 
@@ -375,13 +377,23 @@ private[scaladsl] object ScalaTypes {
       // would build a hash-based collection on the way.
       case Sequence(build) =>
         val source = checked(value, site, topLevel).asInstanceOf[java.util.Collection[Object]]
-        build(source.iterator.asScala.map(elements.head.back))
+        complete(build(source.iterator.asScala.map(elements.head.back)), source.size, site)
       case Keyed(build) =>
         val entries = checked(value, site, topLevel).asInstanceOf[java.util.Map[Object, Object]]
-        build(entries.entrySet.iterator.asScala.map { entry =>
+        val converted = entries.entrySet.iterator.asScala.map { entry =>
           elements.head.back(entry.getKey) -> elements(1).back(entry.getValue)
-        })
+        }
+        complete(build(converted), entries.size, site)
     }
+
+  /**
+   * The converted collection, when it kept every entry that core generated. Entries that are distinct for core can
+   * be equal once converted, as the Java decimals 1.0 and 1.00 are one Scala `BigDecimal`; a Set or a Map of them
+   * would be smaller than the size that core generated it with, and that a size constraint asked for.
+   */
+  private def complete(converted: Iterable[?], generated: Int, site: Site): Object =
+    if (converted.size == generated) converted
+    else fail(ScalaLimits.lostEntries(site.owner, site.name, generated, converted.size))
 }
 
 /** A parameterized Java type built from a Scala one, equal to the JDK's reflected type of the same structure. */
