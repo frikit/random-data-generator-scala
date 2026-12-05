@@ -8,7 +8,7 @@ package io.github.frikit.rdg.scaladsl
 
 import io.github.frikit.rdg.generator.{Generator, GeneratorConfig}
 
-import scala.collection.immutable.{ListSet, VectorMap}
+import scala.collection.immutable.VectorMap
 import scala.collection.mutable.ListBuffer
 
 /** The Scala sets and maps that core's Java collections become: their order and their classes. */
@@ -44,14 +44,70 @@ class CollectionConversionTest extends munit.FunSuite {
     assertEquals(value.byLabel.keys.toList, generated.toList.filter(value.byLabel.contains))
   }
 
-  test("a Set is a ListSet and a Map a VectorMap, whatever their size") {
+  test("a Set is insertion-ordered and a Map a VectorMap, whatever their size") {
     for (size <- List(0, 1, 4, 5)) {
       val config = GeneratorConfig.builder().seed(3L).collectionSize(size, size).build()
       val value = rdg[Labelled](using Rdg(config))
-      assert(value.labels.isInstanceOf[ListSet[?]], value.labels.getClass.getName)
+      assertEquals(value.labels.getClass.getName, "io.github.frikit.rdg.scaladsl.OrderedSet")
       assert(value.byLabel.isInstanceOf[VectorMap[?, ?]], value.byLabel.getClass.getName)
-      assertEquals((value.labels.size, value.byLabel.size), (size, size))
+      assertEquals((value.labels.size, value.labels.knownSize, value.byLabel.size), (size, size, size))
     }
+  }
+
+  test("a generated Set is a Set like any other, and what is derived from it keeps the order") {
+    val config = GeneratorConfig.builder().seed(3L).collectionSize(6, 6).build()
+    val labels = rdg[Labelled](using Rdg(config)).labels
+    val order = labels.toList
+    assertEquals(order.distinct.size, 6)
+    assertEquals(labels.toString, order.mkString("Set(", ", ", ")"))
+    // Equal to a hash-based Set of the same elements, in both directions, with its hash code.
+    val hashed = scala.collection.immutable.HashSet.from(order)
+    assert(labels == hashed && hashed == labels)
+    assertEquals(labels.hashCode, hashed.hashCode)
+    assert(order.forall(labels.contains) && !labels.contains("no such label"))
+
+    assertEquals((labels + "added").toList, order :+ "added")
+    assert((labels + order.head) eq labels, "an element that is there adds nothing")
+    assertEquals((labels - order(2)).toList, order.patch(2, Nil, 1))
+    assert((labels - "no such label") eq labels, "an element that is not there removes nothing")
+    assertEquals(labels.filter(_ != order.head).toList, order.tail)
+    assertEquals(labels.map(_.reverse).toList, order.map(_.reverse))
+    assertEquals(labels.empty.toList, Nil)
+    assertEquals((labels ++ List("x", "y")).toList, order ++ List("x", "y"))
+
+    val bytes = new java.io.ByteArrayOutputStream()
+    val out = new java.io.ObjectOutputStream(bytes)
+    out.writeObject(labels)
+    out.close()
+    val read = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray)).readObject()
+    assertEquals(read.getClass, labels.getClass)
+    assertEquals(read.asInstanceOf[Set[String]].toList, order)
+  }
+
+  test("a Set and a Map are built with a bounded number of comparisons for each entry, whatever their size") {
+    def comparisons(size: Int): Long = {
+      var next = 0
+      val tracked: Generator[Tracked] = () => {
+        next += 1
+        new Tracked(next)
+      }
+      val config = GeneratorConfig
+        .builder()
+        .seed(1L)
+        .collectionSize(size, size)
+        .objectOverride(classOf[Tracked], tracked)
+        .build()
+      Tracked.comparisons.set(0)
+      val roster = rdg[Roster](using Rdg(config))
+      val compared = Tracked.comparisons.get
+      assertEquals((roster.members.size, roster.seats.size), (size, size))
+      assertEquals(roster.members.toList.map(_.id), roster.members.toList.map(_.id).sorted, "in generation order")
+      compared
+    }
+    // A set that looks each new element up among those it holds compares it with all of them: half a million
+    // comparisons for 1,000 elements.
+    assert(comparisons(1000) <= 8 * 1000, "1,000 entries")
+    assert(comparisons(4000) <= 8 * 4000, "4,000 entries")
   }
 
   /** Java decimals that differ in scale only: distinct for core's collections, equal as Scala BigDecimals. */

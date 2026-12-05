@@ -87,7 +87,8 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     `@Fake("email")` on the parameter and `@(Fake @field)("email")` both work, as the Kotlin adapter chooses.
   - **`ScalaTypes`** maps `Option` to `java.util.Optional`, `List`, `Seq` and `Vector` to `java.util.List`, `Set` to
     `java.util.Set`, `Map` to `java.util.Map`, `BigDecimal` and `BigInt` to the Java numbers, and converts core's
-    value back: a `Set` to a `ListSet` and a `Map` to a `VectorMap`, which keep core's order. A class with a type
+    value back: a `Set` to an `OrderedSet` (this module's insertion-ordered, hash-indexed set) and a `Map` to a
+    `VectorMap`, which keep core's order. A class with a type
     override (`Site.overridden`) is passed to core as it is, at any depth, so the override gives its elements too. A
     converted `Set` or `Map` with fewer entries than core generated fails (`ScalaLimits.lostEntries`). A type argument
     recorded as `Object` (a primitive or `Any`), a type variable, also inside a type that goes to core as it is, such

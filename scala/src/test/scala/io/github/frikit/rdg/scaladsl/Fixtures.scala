@@ -208,6 +208,23 @@ enum Weekday extends java.lang.Enum[Weekday] {
   case Mon, Tue, Wed, Thu, Fri, Sat, Sun
 }
 final case class Rota(days: Set[Weekday], shifts: Map[Weekday, String])
+
+/** A key that counts how often it is compared; each has a hash code of its own. */
+final class Tracked(val id: Int) {
+  override def hashCode: Int = id
+  override def equals(other: Any): Boolean = {
+    Tracked.comparisons.incrementAndGet()
+    other match {
+      case that: Tracked => that.id == id
+      case _ => false
+    }
+  }
+}
+object Tracked {
+  val comparisons = new java.util.concurrent.atomic.AtomicLong
+}
+final case class Roster(members: Set[Tracked], seats: Map[Tracked, String])
+
 final case class Labelled(labels: Set[String], byLabel: Map[String, java.lang.Integer])
 final case class QuoteBook(quotes: Map[BigDecimal, String])
 final case class PriceSet(prices: Set[BigDecimal])
