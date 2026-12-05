@@ -68,7 +68,10 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     than one constructor, a constructor without parameter names (`Parameter.isNamePresent`) or one that takes
     `$outer`; names each `lazy val` holder field of the class and its superclasses (a name with `$lzy`, such as
     `name$lzy1`, or with `bitmap$`, such as the `namebitmap$1` of a `@threadUnsafe lazy val`) to
-    `context.isExcluded`, so core does not fill it after construction; and resolves each parameter by
+    `context.isExcluded`, so core does not fill it after construction; names each private field that no setter
+    writes (`isOwnState`: no `name_=` and no `setName` among the methods of the class and its superclasses that
+    other code can call, or an expanded name with `$$`) the same way, since it is the class's own state; and
+    resolves each parameter by
     `Parameter.getName`, never by field order, in order, because the default getter of a later parameter list takes
     the earlier arguments. An excluded parameter takes its default, else `None` for an `Option`, else fails. A
     parameter for which `context.hasExplicitOverride(name, rawType)` is true, as in the Kotlin adapter, is generated
@@ -131,7 +134,9 @@ ScalaTest trait.
 - `Option[Int]` is `Option<Object>` in the class file, so the adapter cannot know what to generate.
 - The content of an `Option` is generated under the name `value`, so it has no name semantics.
 - Core fills a `var` of the body that still holds `0`, `false` or `null` after construction, as it does for any
-  settable field; that is why each `lazy val` holder and bitmap must be named to the context.
+  settable field; that is why each `lazy val` holder and bitmap must be named to the context, and each `private
+  var`: every `var`'s field is private in the class file, so what tells a `var` that other code sets from the
+  class's own state is the setter `name_=`.
 - `objectMaxDepth` does not stop a case class that contains itself: core breaks that cycle with an instance it has
   already built or with null, whatever the depth. Built that way, a `Tree` with `List[Tree]` children had up to 54
   million nodes as a tree from about a dozen instances, and `rdg[Chain]` always gave an `Option` chain of two links,

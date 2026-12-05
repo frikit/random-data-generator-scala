@@ -181,8 +181,11 @@ These shapes fail with a message that names the limit and the way out, unless th
 - **A class that is not a case class** is built by core alone, so an `Option` or a Scala collection in it fails with
   core's "No generator is registered".
 - **A case class declared inside a method** has its defaults generated, since its class file has no default getters.
-- **A `var` in the body** is core's: a `var` that still holds `0`, `false` or `null` after construction is filled
-  with a generated value, private ones included; one that starts with any other value keeps it.
+- **A `var` in the body** that other code can set (public, `protected` or `private[scope]`) is core's: one that
+  still holds `0`, `false` or `null` after construction is filled with a generated value, and one that starts with
+  any other value keeps it. A `private var` is the class's own state and keeps what the class gave it, so a value
+  that the class memoizes there, such as a hash code, stays right. The same holds for the fields of a superclass: a
+  Java bean property (`setName`) and a field that is not private are filled, a private field without a setter is not.
 - **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
 - **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); an
   MUnit test that returns a `Future` sees the session only in its synchronous part; no session outside a test (suite

@@ -14,7 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `rdgGenerator[A]`, which take the given `Rdg` or a new unseeded one; `sample`, `take(n)` and `lazyList` on core's
   `Generator`; and a core `ObjectConstructionAdapter` that builds case classes through their constructor, keeps
   their defaults unless an override names the parameter or its type, maps `Option`, `List`, `Vector`, `Seq`, `Set`,
-  `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. A generated `Set` is a
+  `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. After construction core fills a `var`
+  that other code can set while it holds `0`, `false` or `null`; a `private var`, and any private field without a
+  setter, keeps what the class gave it. A generated `Set` is a
   `scala.collection.immutable.ListSet` and a generated `Map` a `VectorMap`, so they iterate in the order the seed
   gave their entries, the same in every JVM run, and print as `ListSet(...)` and `VectorMap(...)`; one that would
   lose an entry in conversion, as a `Map` whose keys core generated as the Java decimals `1.0` and `1.00`, fails

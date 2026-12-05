@@ -53,7 +53,7 @@ each failure against core's changelog:
 | Pinned values | `SeededOutputPinTest` | You touch anything that decides values. |
 | Construction contract | `CaseClassAdapterTest` | You touch which parameters the adapter generates, keeps at their default or converts, or which element carries their annotations. |
 | Collection conversion | `CollectionConversionTest` | You touch how a Java collection becomes a Scala one: its order, its class and its size. |
-| Class shapes | `CaseClassShapesTest` | You touch lazy vals, nulls, nesting depth, later parameter lists, body vars, enums or the override type check. |
+| Class shapes | `CaseClassShapesTest` | You touch lazy vals, nulls, nesting depth, later parameter lists, body vars and private state, enums or the override type check. |
 | Recursion | `RecursionTest` | You touch how the adapter refuses a case class that contains itself; it runs 300 seeds of each shape under a time limit. |
 | Limits | `AdapterLimitsTest`, `AdapterEdgeCasesTest` | You add or change a limit's message. |
 | Generator syntax | `GeneratorSyntaxTest` | You touch the extension methods. |

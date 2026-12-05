@@ -46,8 +46,9 @@ import scala.jdk.CollectionConverters.*
  *     A `Set` or a `Map` that would lose an entry, because two entries that are distinct for core are equal as
  *     Scala values, fails.
  *
- * The holder fields of `lazy val`s, in the class and its superclasses, are named to the context, so core does not
- * fill them. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
+ * The holder fields of `lazy val`s and the private fields that no setter writes, in the class and its superclasses,
+ * are named to the context, so core does not fill them after construction: a `private var` keeps what the class
+ * gave it, and a `var` that other code can set is still filled while it holds `0`, `false` or `null`. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
  * or an array, fails before core is asked: core breaks such a cycle with an instance it has already built or with
  * null, which gives values of shared instances without end. A cycle through a class that core builds itself, such as
  * a Java bean, core cuts with null, which fails as a null parameter. A null for a parameter that is not an `Option`
@@ -96,12 +97,20 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
       .toList
     val instanceFields =
       hierarchy.flatMap(_.getDeclaredFields).filterNot(field => Modifier.isStatic(field.getModifiers))
-    // A lazy val keeps its value in a holder field of the class that declares it: name$lzy1, and for a
-    // @threadUnsafe one also namebitmap$1 (Scala 3.3); bitmap$N before. Naming each to the context marks it as
-    // handled, so core does not fill it after construction.
-    instanceFields
+    // After construction core fills each field that still holds 0, false or null, which suits a var that other
+    // code sets. Naming a field to the context marks it as handled, so core leaves it. That is done for:
+    //   - the holder of a lazy val, in the class that declares it: name$lzy1, and for a @threadUnsafe one also
+    //     namebitmap$1 (Scala 3.3); bitmap$N before;
+    //   - the class's own state: a private field that no setter writes, such as a private var that memoizes a
+    //     hash code, where a generated value would be a wrong result.
+    val setters = hierarchy
+      .flatMap(_.getDeclaredMethods)
+      .filterNot(method => Modifier.isPrivate(method.getModifiers))
       .map(_.getName)
-      .filter(name => name.contains("$lzy") || name.contains("bitmap$"))
+      .toSet
+    instanceFields
+      .filter(field => isLazyHolder(field.getName) || isOwnState(field, setters))
+      .map(_.getName)
       .distinct
       .foreach(name => context.isExcluded(name))
     val caseFields =
@@ -112,6 +121,22 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
       earlier :+ argument(context, owner, parameter, index, caseFields, fieldsByName.get(parameter.getName), earlier)
     }
     instantiate(owner, constructor, arguments.toArray)
+  }
+
+  private def isLazyHolder(name: String): Boolean = name.contains("$lzy") || name.contains("bitmap$")
+
+  /**
+   * Whether only the class itself writes `field`: it is private, not final, and no setter of it is among `setters`,
+   * the names of the methods of the class and its superclasses that other code can call. A var that other code can
+   * set, `protected` and `private[scope]` ones included, has the setter `name_=`, and a Java bean property `setName`.
+   * A private var has none; where a companion or a trait's subclass has to write one, its setter and, in a trait,
+   * its field carry an expanded name, which holds `$$`.
+   */
+  private def isOwnState(field: Field, setters: Set[String]): Boolean = {
+    val name = field.getName
+    def hasSetter = setters.contains(s"${name}_$$eq") || setters.contains(s"set${name.capitalize}")
+    Modifier.isPrivate(field.getModifiers) && !Modifier.isFinal(field.getModifiers) &&
+    (name.contains("$$") || !hasSetter)
   }
 
   /**

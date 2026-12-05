@@ -73,6 +73,32 @@ class CaseClassShapesTest extends munit.FunSuite {
     assert(values.exists(_.count != 0) && values.exists(_.on))
   }
 
+  test("a private var keeps what the class gave it, so a value it memoizes is its own") {
+    val values = rdgList[Memo](20)(using Rdg.seeded(42L))
+    values.foreach { value =>
+      assertEquals(value.cachedHash, (value.a, value.b).hashCode)
+      assertEquals(value.describe, s"${value.b}/${value.a}")
+    }
+    assert(values.exists(_.visits != 0), "a var that other code can set is still filled")
+  }
+
+  test("private state of a superclass or a trait is left alone, and a var with a setter there is filled") {
+    val values = rdgList[Stateful](10)(using Rdg.seeded(42L))
+    values.foreach { value =>
+      assertEquals(value.cached, "computed")
+      assertEquals(value.traitCached, "computed")
+      assert(value.baseNote != null && value.traitNote != null, value.toString)
+      assert(value.shared != null && value.guardedValue != null, "a qualified private or protected var has a setter")
+    }
+    assert(rdgList[Peeked](10)(using Rdg.seeded(42L)).forall(_.value == null), "only the companion writes it")
+  }
+
+  test("a Java superclass keeps its bean properties and visible fields filled, and its private fields its own") {
+    val values = rdgList[FromBean](10)(using Rdg.seeded(42L))
+    assert(values.forall(value => value.getTitle != null && value.open != null), values.map(_.getTitle).toString)
+    assert(values.forall(_.secret == null), values.map(_.secret).toString)
+  }
+
   test("a later parameter list is generated like the first, and a default there is kept") {
     given Rdg = Rdg.seeded(6L)
     assert(rdg[UsingConcrete].settings.isInstanceOf[Settings])

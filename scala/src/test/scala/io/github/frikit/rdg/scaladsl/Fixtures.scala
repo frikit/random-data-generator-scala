@@ -98,6 +98,57 @@ final case class Vars(id: Long) {
   var text: String = "initial"
 }
 
+/** A case class that memoizes in private vars, as a cached hash code does. */
+final case class Memo(a: Int, b: String) {
+  private var hash: Int = 0
+  private var description: String = null
+  private var counted: Boolean = false
+  var visits: Int = 0
+  def cachedHash: Int = {
+    if (!counted) {
+      hash = (a, b).hashCode
+      counted = true
+    }
+    hash
+  }
+  def describe: String = {
+    if (description == null) description = s"$b/$a"
+    description
+  }
+}
+
+abstract class WithBaseState {
+  private var baseCache: String = null
+  var baseNote: String = null
+  def cached: String = {
+    if (baseCache == null) baseCache = "computed"
+    baseCache
+  }
+}
+trait WithTraitState {
+  private var traitCache: String = null
+  var traitNote: String = null
+  def traitCached: String = {
+    if (traitCache == null) traitCache = "computed"
+    traitCache
+  }
+}
+final case class Stateful(id: Int) extends WithBaseState with WithTraitState {
+  private[scaladsl] var shared: String = null
+  protected var guarded: String = null
+  def guardedValue: String = guarded
+}
+
+final case class Peeked(id: Int) {
+  private var peeked: String = null
+  def value: String = peeked
+}
+object Peeked {
+  def clear(value: Peeked): Unit = value.peeked = null
+}
+
+final case class FromBean(id: Int) extends BeanBase
+
 final case class Settings(level: Int)
 final case class UsingConcrete(label: String)(using val settings: Settings)
 final case class UsingField(label: String)(using val ordering: Ordering[String])

@@ -45,8 +45,10 @@ which parameters core generates:
   its own, differs from run to run. Each collection is converted through its iterator, since mapping a wrapped Java
   `Set` or `Map` builds a hash-based one on the way; `CollectionConversionTest` pins the order. A parameter whose
   type contains a case class that is being built fails instead, so no value depends on how core breaks a cycle.
-- The `lazy val` holders and bitmaps of the class and its superclasses are named to the context, so core leaves them;
-  other settable fields still at `0`, `false` or `null` are filled by core.
+- The `lazy val` holders and bitmaps of the class and its superclasses are named to the context, so core leaves them,
+  and so is each private field that no setter writes (a `private var`), which is the class's own state. The other
+  settable fields still at `0`, `false` or `null`, those of a `var` with a setter or of a Java bean property, are
+  filled by core.
 
 For a seeded configuration core derives each member's stream from the seed and the member's name, so a rule for one
 parameter leaves the others' values alone.
