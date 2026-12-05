@@ -38,7 +38,9 @@ import scala.util.control.NonFatal
  * cancelled or a pending test is not reported. A test that passed is reported too when a teardown after it fails and
  * aborts the suite, if the trait of that teardown comes before this one: write
  * `with BeforeAndAfterEach with RdgSuite`, not the other way round. Only the synchronous styles are
- * supported: the trait needs a `TestSuite`, so an async suite does not compile with it. The session exists while
+ * supported: the trait needs a `TestSuite`, so an async suite does not compile with it. A suite with a fixture
+ * parameter (a `FixtureAny*` style) has the session only when its `withFixture(test: OneArgTest)` runs the test as
+ * `withFixture(test.toNoArgTest(fixture))`. The session exists while
  * `withFixture` runs the test: in the suite body, `beforeAll`, `afterAll`, and the `beforeEach` and `afterEach` of
  * `BeforeAndAfterEach`, which run around `withFixture`, there is none and [[rdgSession]] fails. It exists on the
  * test's thread only: in an `IO`, a `Future` or another thread the test starts, read it on the test's thread first

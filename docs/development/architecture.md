@@ -128,6 +128,9 @@ thread; the session must not be inheritable, or a worker thread a test starts wo
 `protected inline given rdgGivenSession: Rdg = rdgSession` makes it the given `Rdg` of the suite, read anew at every
 use. The `private[scalatest]` members `rdgReport`, `rdgSystemProperty` and `rdgEnvironment` are seams for the tests.
 
+A `FixtureAny*` suite is a `TestSuite` too, so it compiles with the trait; its tests reach `withFixture(NoArgTest)`,
+and so the session, only when the suite's `withFixture(OneArgTest)` calls `withFixture(test.toNoArgTest(fixture))`.
+
 `RdgTestSeeds.scala`, beside it and `private[scalatest]`, is the seed contract: the seed precedence (`resolve`), the
 failure report, the quoting of a test name, and the Mill test module that runs the JVM. The MUnit module has the same
 object in its own package; keep the two the same, and change both when you change one.

@@ -167,7 +167,14 @@ These shapes fail with a message that names the limit and the way out, unless th
   `Object` in the class file. Declare `Option[java.lang.Integer]`, or give the field an override. Compile-time types
   (a `Mirror`) are an open item before 1.0.
 - **`Option` content loses its name semantics**: `email: Option[String]` gets a random string, not an email address.
-  Emptiness follows `objectOptionalEmptyProbability`; `objectNullProbability` never makes an `Option` `None`.
+  Emptiness follows `objectOptionalEmptyProbability`, which is 0 unless you set it, so every `Option` is a `Some` by
+  default; `objectNullProbability` never makes an `Option` `None`.
+- **An opaque type is its underlying type** in the class file. `code: Code` over a `String` gets what a `String`
+  parameter of that name gets, and the checks of the opaque type's constructor (`Code.apply`) are not run. Give the
+  field an override where the type validates: `objectOverride(classOf[Coupon], "code", generator)`.
+- **`scala.concurrent.duration.FiniteDuration` is not mapped.** Core builds it through its constructor from a random
+  length and unit, which gives a duration without meaning or fails the constructor's range check. Declare a
+  `java.time.Duration`, which core generates, or register a type override for `FiniteDuration`.
 - **No generated nulls.** A null for a parameter that is not an `Option`, or for an element of a mapped collection,
   fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option` parameter it is
   `None`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels by default); raise it for
@@ -202,7 +209,10 @@ These shapes fail with a message that names the limit and the way out, unless th
   that the class memoizes there, such as a hash code, stays right. The same holds for the fields of a superclass: a
   Java bean property (`setName`) and a field that is not private are filled, a private field without a setter is not.
 - **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
-- **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); an
+- **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); a
+  ScalaTest suite with a fixture parameter (`FixtureAnyFunSuite` and the other `FixtureAny*` styles) has the session
+  only when its `withFixture(test: OneArgTest)` runs the test as `withFixture(test.toNoArgTest(fixture))`, which is
+  what passes it through `RdgSuite`, and not as `test(fixture)`; an
   MUnit test that returns a `Future` sees the session only in its synchronous part; no session outside a test (suite
   body, `beforeAll`, `beforeEach`, `afterEach`, `afterAll`; an MUnit `FunFixture`'s setup has it); the session is on
   the test's thread only, so in an `IO`, a `Future` or a thread the test starts `rdgSession` fails, and a session read

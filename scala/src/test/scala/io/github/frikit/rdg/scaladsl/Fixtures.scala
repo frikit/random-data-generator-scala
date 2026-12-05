@@ -159,6 +159,19 @@ final case class OptionalTags(nested: List[Option[String]])
 final case class MaybeTags(lists: Option[List[String]])
 final case class Shapes(shapes: Vector[Shape])
 
+/** An opaque type is its underlying type in the class file: its constructor's check is not seen. */
+opaque type Code = String
+object Code {
+  def apply(text: String): Code = {
+    require(text.length == 3, "a code has three letters")
+    text
+  }
+  extension (code: Code) def text: String = code
+}
+final case class Coupon(code: Code, email: Code)
+
+final case class Delayed(delay: scala.concurrent.duration.FiniteDuration, grace: java.time.Duration)
+
 final case class Settings(level: Int)
 final case class UsingConcrete(label: String)(using val settings: Settings)
 final case class UsingField(label: String)(using val ordering: Ordering[String])

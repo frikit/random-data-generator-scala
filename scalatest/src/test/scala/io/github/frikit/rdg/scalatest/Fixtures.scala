@@ -183,6 +183,22 @@ class ThrownTeardownFixture extends TearingDownBase with Reported {
   test("generates") { rdg[Customer] }
 }
 
+/**
+ * A suite with a fixture parameter. Run through `toNoArgTest`, the test passes RdgSuite and has a session; called
+ * with the fixture directly, it does not.
+ */
+@DoNotDiscover
+class OneArgFixture(throughNoArgTest: Boolean) extends org.scalatest.funsuite.FixtureAnyFunSuite with Reported {
+  type FixtureParam = String
+  var session: Try[Rdg] = null
+  override def withFixture(test: OneArgTest): org.scalatest.Outcome =
+    if (throughNoArgTest) withFixture(test.toNoArgTest("database")) else test("database")
+  test("uses its fixture") { database =>
+    assert(database == "database")
+    session = Try(rdgSession)
+  }
+}
+
 /** A reporter that ScalaTest's runner creates by name; it keeps the names of the tests that started. */
 class SelectedTests extends Reporter {
   def apply(event: Event): Unit = event match {

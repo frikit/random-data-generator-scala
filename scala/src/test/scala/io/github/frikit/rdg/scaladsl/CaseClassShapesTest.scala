@@ -108,6 +108,37 @@ class CaseClassShapesTest extends munit.FunSuite {
     assert(dependent.forall(value => value.both._2 == value.both._1 + 1), dependent.map(_.both).toString)
   }
 
+  test("an opaque type is generated as its underlying type, by the parameter's name; an override gives a checked one") {
+    val coupons = rdgList[Coupon](20)(using Rdg.seeded(1L))
+    assert(coupons.exists(_.code.text.length != 3), "the check of Code.apply is not applied")
+    assert(coupons.forall(_.email.text.contains("@")), "a String named email")
+    val checked: io.github.frikit.rdg.generator.Generator[String] = () => Code("ABC").text
+    val config = io.github.frikit.rdg.generator.GeneratorConfig
+      .builder()
+      .seed(1L)
+      .objectOverride(classOf[Coupon], "code", checked)
+      .build()
+    assertEquals(rdg[Coupon](using Rdg(config)).code.text, "ABC")
+  }
+
+  test("a FiniteDuration comes from a type override, and core generates a java.time.Duration") {
+    import scala.concurrent.duration.{DurationInt, FiniteDuration}
+    val fiveSeconds: io.github.frikit.rdg.generator.Generator[FiniteDuration] = () => 5.seconds
+    val config = io.github.frikit.rdg.generator.GeneratorConfig
+      .builder()
+      .seed(1L)
+      .objectOverride(classOf[FiniteDuration], fiveSeconds)
+      .build()
+    val delayed = rdg[Delayed](using Rdg(config))
+    assertEquals(delayed.delay, 5.seconds)
+    assert(delayed.grace != null)
+  }
+
+  test("an Option is a Some unless objectOptionalEmptyProbability is set") {
+    val values = rdgList[Optionals](200)(using Rdg.seeded(3L))
+    assert(values.forall(value => value.first.isDefined && value.second.isDefined))
+  }
+
   test("a later parameter of a primitive or an array type that is no field is generated") {
     val values = rdgList[LaterPlain](20)(using Rdg.seeded(6L))
     assert(values.map(_.total).distinct.size > 1, values.map(_.total).toString)

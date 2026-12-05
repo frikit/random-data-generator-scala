@@ -436,7 +436,8 @@ private[scaladsl] object ScalaTypes {
 
   private def convert(kind: Kind, elements: List[Mapping], value: Object, site: Site, topLevel: Boolean): Object =
     kind match {
-      // A null Optional, as objectNullProbability can give, is None as well.
+      // A null Optional is None as well. Core does not null an Optional member, whatever objectNullProbability is;
+      // a type override for java.util.Optional can give one.
       case Optional =>
         Option(value.asInstanceOf[java.util.Optional[Object]]).filter(_.isPresent).map(o => elements.head.back(o.get))
       // Each collection is read through its iterator, in core's order: mapping the wrapped Java Set or Map itself

@@ -187,6 +187,16 @@ class RdgSuiteTest extends AnyFunSuite {
     )
   }
 
+  test("a suite with a fixture parameter has the session when it runs the test through toNoArgTest") {
+    val ignore: org.scalatest.Reporter = _ => ()
+    val through = new OneArgFixture(throughNoArgTest = true)
+    through.run(None, org.scalatest.Args(ignore))
+    assert(through.session.isSuccess)
+    val direct = new OneArgFixture(throughNoArgTest = false)
+    direct.run(None, org.scalatest.Args(ignore))
+    assert(direct.session.failed.get.getMessage.contains("exists only while a test runs"))
+  }
+
   test("async suites do not compile with RdgSuite") {
     assertCompiles("new org.scalatest.funsuite.AnyFunSuite with RdgSuite")
     assertTypeError("new org.scalatest.funsuite.AsyncFunSuite with RdgSuite")
