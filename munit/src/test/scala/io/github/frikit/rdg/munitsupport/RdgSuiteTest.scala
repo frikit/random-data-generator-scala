@@ -170,13 +170,18 @@ class RdgSuiteTest extends munit.FunSuite {
     assertEquals(derived.reports.size, 1)
     assert(derived.reports.head.contains(s"failed with seed ${derived.seeds.head}."), derived.reports.head)
 
-    // The body runs on another thread, and its Future is not the one the runner gets.
-    val elsewhere = Fixture.run(
-      new TransformedFixture(
-        test => test.withBody(() => Future(test.body())(ExecutionContext.global).flatten),
-        () => teardownFails()
-      )
-    )
+    // The body runs on another thread, and its Future is not the one the runner gets. The thread is this test's
+    // own: one of a shared pool can outlive the classes of a build that is compiled again.
+    val thread = java.util.concurrent.Executors.newSingleThreadExecutor()
+    val elsewhere =
+      try
+        Fixture.run(
+          new TransformedFixture(
+            test => test.withBody(() => Future(test.body())(ExecutionContext.fromExecutor(thread)).flatten),
+            () => teardownFails()
+          )
+        )
+      finally thread.shutdown()
     assertEquals((elsewhere.failures.size, elsewhere.reports.size), (1, 1))
     assert(elsewhere.reports.head.contains(s"failed with seed ${elsewhere.seeds.head}."), elsewhere.reports.head)
   }
