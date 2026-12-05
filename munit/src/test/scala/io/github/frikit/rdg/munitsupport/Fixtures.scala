@@ -150,6 +150,19 @@ class TeardownFixture(options: Options, body: () => Unit) extends Fixture(option
 }
 
 /**
+ * A suite with a test transform of its own, which MUnit applies after RdgSuite's, and a teardown that fails after a
+ * test that passed.
+ */
+class TransformedFixture(wrap: munit.Test => munit.Test, teardown: () => Unit) extends Fixture(Options()) {
+  override def munitTestTransforms: List[TestTransform] =
+    super.munitTestTransforms :+ new TestTransform("the suite's own", wrap)
+  override def afterEach(context: AfterEach): Unit = teardown()
+  test("generates under a transform of the suite") {
+    record()
+  }
+}
+
+/**
  * Two tests, one of whose names ends with the other's: a replay must select the failing one only. MUnit's test
  * framework creates the suite through the constructor without parameters, where no test fails.
  */

@@ -153,6 +153,55 @@ class RdgSuiteTest extends munit.FunSuite {
     assertEquals((skipped.values.size, skipped.failures, skipped.reports), (1, Nil, Nil))
   }
 
+  private def teardownFails(): Unit = throw new IllegalStateException("simulated teardown failure")
+
+  test("a teardown that fails is reported under a test transform of the suite, whatever it does with the body") {
+    import scala.concurrent.{ExecutionContext, Future}
+    val derived = Fixture.run(
+      new TransformedFixture(
+        test => test.withBody(() => test.body().map(identity)(ExecutionContext.parasitic)),
+        () => teardownFails()
+      )
+    )
+    assertEquals(derived.failures.size, 1, "MUnit fails the test for its teardown")
+    assertEquals(derived.reports.size, 1)
+    assert(derived.reports.head.contains(s"failed with seed ${derived.seeds.head}."), derived.reports.head)
+
+    // The body runs on another thread, and its Future is not the one the runner gets.
+    val elsewhere = Fixture.run(
+      new TransformedFixture(
+        test => test.withBody(() => Future(test.body())(ExecutionContext.global).flatten),
+        () => teardownFails()
+      )
+    )
+    assertEquals((elsewhere.failures.size, elsewhere.reports.size), (1, 1))
+    assert(elsewhere.reports.head.contains(s"failed with seed ${elsewhere.seeds.head}."), elsewhere.reports.head)
+  }
+
+  test("a test transform of the suite that fails the test is reported when the body ran, and not before it runs") {
+    import scala.concurrent.{ExecutionContext, Future}
+    val after = Fixture.run(
+      new TransformedFixture(
+        test =>
+          test.withBody { () =>
+            test.body().flatMap(_ => Future.failed(new IllegalStateException("simulated")))(ExecutionContext.parasitic)
+          },
+        () => ()
+      )
+    )
+    assertEquals((after.failures.size, after.reports.size), (1, 1))
+    assert(after.reports.head.contains(s"failed with seed ${after.seeds.head}."), after.reports.head)
+
+    // No session was created, so there is no seed to report; the teardown that fails as well changes nothing.
+    val before = Fixture.run(
+      new TransformedFixture(
+        test => test.withBody(() => throw new IllegalStateException("simulated")),
+        () => teardownFails()
+      )
+    )
+    assertEquals((before.values.size, before.failures.size, before.reports), (0, 1, Nil))
+  }
+
   /** The names of the tests that MUnit's test framework runs for these arguments after `--`. */
   private def selectedBy(suite: Class[?], arguments: String*): List[String] = {
     val framework = new munit.Framework

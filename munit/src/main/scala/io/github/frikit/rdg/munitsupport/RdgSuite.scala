@@ -8,7 +8,7 @@ package io.github.frikit.rdg.munitsupport
 
 import io.github.frikit.rdg.scaladsl.Rdg
 
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import scala.concurrent.Future
 import scala.util.control.NonFatal
 
@@ -35,7 +35,8 @@ import scala.util.control.NonFatal
  *
  * When a test fails, or passes and a teardown after it (`afterEach`, of the suite or of a fixture) fails,
  * `System.err` gets its seed and replay commands for sbt and Mill, which select that test alone. A test that an
- * assumption skips is not reported. The session exists while the
+ * assumption skips is not reported. A test transform of the suite itself (`munitTestTransforms`) is inside what is
+ * reported. The session exists while the
  * test body runs, on the test's thread only: a test that returns a `Future` sees it only in its synchronous part,
  * though a failed `Future` is reported. In an `IO`, a `Future` or another thread the test starts, read it on the
  * test's thread first (`val session = rdgSession`) and pass it with `using session`. The setup of a `FunFixture` runs in the test body and sees it; in the suite body,
@@ -86,6 +87,7 @@ trait RdgSuite extends munit.FunSuite {
   override def munitTestTransforms: List[TestTransform] =
     super.munitTestTransforms :+ new TestTransform("random-data-generator seed", seeded)
 
+  /** Gives the test its session. It is the innermost part: a test transform of the suite itself comes after it. */
   private def seeded(test: Test): Test = test.withBody { () =>
     val seed = RdgTestSeeds.resolve(
       List(
@@ -94,12 +96,32 @@ trait RdgSuite extends munit.FunSuite {
       ),
       rdgSeed
     )
-    // The first failure decides, and is the only one looked at: the test's own, or else its teardown's.
+    rdgStarted.set(Some(seed))
+    withRdgSession(Rdg.seeded(seed.value))(test.body())
+  }
+
+  /**
+   * The seed of the test that is running, once its session exists. MUnit runs the tests of a suite one after the
+   * other, so one place for the suite holds it, whatever thread a test transform runs the body on.
+   */
+  private val rdgStarted = new AtomicReference[Option[RdgTestSeeds.Seed]](None)
+
+  /**
+   * The suite's tests, each reporting its seed when it fails. This is what MUnit's runner runs, so it is where a
+   * failure is looked for: around the test as the suite's test transforms have left it, and in the teardown that
+   * the runner chains to it. A subclass that overrides it should build on `super.munitTests()`.
+   */
+  override def munitTests(): Seq[Test] = super.munitTests().map(reporting)
+
+  private def reporting(test: Test): Test = test.withBody { () =>
+    rdgStarted.set(None)
+    // The first failure decides, and is the only one looked at: the test's own, or else its teardown's. A test
+    // that failed before its session existed has no seed to report.
     val decided = new AtomicBoolean(false)
     def failed(failure: Throwable): Unit =
-      if (decided.compareAndSet(false, true)) reportFailure(failure, test.name, seed)
+      if (decided.compareAndSet(false, true)) rdgStarted.get.foreach(seed => reportFailure(failure, test.name, seed))
     val result: Future[Any] =
-      try withRdgSession(Rdg.seeded(seed.value))(test.body())
+      try test.body()
       catch {
         case NonFatal(thrown) =>
           failed(thrown)

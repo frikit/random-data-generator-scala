@@ -143,13 +143,17 @@ object in its own package; keep the two the same, and change both when you chang
 
 `munit/src/main/scala/io/github/frikit/rdg/munitsupport/RdgSuite.scala`: `trait RdgSuite extends munit.FunSuite`. It
 appends a `TestTransform` to `munitTestTransforms` that resolves the seed (system property, environment variable,
-`rdgSeed`, random), runs the test body with the session in the same plain `ThreadLocal`, and reports a failed test, a failed
-`Future` included, but not one that an assumption skips (`munit.Exceptions.rootCause`, as MUnit's runner reads it).
-MUnit runs `afterEach` in what it chains to the body's `Future` and no hook of the suite learns how that went, so the
-body returns a `WatchedFuture`: it is the body's `Future`, and it calls back with the failure of the two `Future`s
-that MUnit's runner derives from it (`MUnitRunner.runTestBody`: the body's outcome, then the teardown's). The first
-failure decides, so a test is reported once. If a later MUnit chained the teardown otherwise, the teardown's report
-would be lost and `RdgSuiteTest` would fail. MUnit runs a synchronous body on the calling thread (its
+`rdgSeed`, random) and runs the test body with the session in the same plain `ThreadLocal`. The report is made in
+`munitTests()`, which gives the tests that MUnit's runner runs: there a test's body is what the suite's own test
+transforms, which come after `RdgSuite`'s, have left of it. A failed test is reported, a failed `Future` included,
+but not one that an assumption skips (`munit.Exceptions.rootCause`, as MUnit's runner reads it). MUnit runs
+`afterEach` in what it chains to the body's `Future` and no hook of the suite learns how that went, so that body
+returns a `WatchedFuture`: it is the body's `Future`, and it calls back with the failure of the two `Future`s that
+MUnit's runner derives from it (`MUnitRunner.runTestBody`: the body's outcome, then the teardown's). The first
+failure decides, so a test is reported once, with the seed that the transform left for the running test
+(`rdgStarted`, one place for the suite, since MUnit runs a suite's tests one after the other and a transform may
+run the body on another thread); a test that failed before its session existed has none. If a later MUnit chained
+the teardown otherwise, the teardown's report would be lost and `RdgSuiteTest` would fail. MUnit runs a synchronous body on the calling thread (its
 execution context is parasitic), so the session is visible there. Its `inline given` and seams are those of the
 ScalaTest trait, and its `RdgTestSeeds.scala`, `private[munitsupport]`, is the ScalaTest module's.
 
