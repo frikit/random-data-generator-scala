@@ -50,7 +50,8 @@ private def explained[R](`type`: Class[?])(body: => R): R =
 
 /**
  * The session's generator for `A`: the one that `rdg[A]` and `rdgList[A]` draw from with this session, so the three
- * share one stream.
+ * share one stream. It is core's generator as it is: for an `A` that core does not build, its failure is core's
+ * own, without the way out that `rdg[A]` and `rdgList[A]` add.
  */
 def rdgGenerator[A](using session: Rdg = Rdg.unseeded())(using tag: ClassTag[A]): Generator[A] =
   session.objectGenerator(runtimeClass(tag))

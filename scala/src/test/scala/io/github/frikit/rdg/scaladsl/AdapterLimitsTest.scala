@@ -86,6 +86,14 @@ class AdapterLimitsTest extends munit.FunSuite {
     assert(message.contains("no payment") && !message.contains("is a trait or an abstract class"), message)
   }
 
+  test("rdgGenerator gives core's generator, whose failure for a root that core does not build is core's own") {
+    import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
+    val forTrait = intercept[ObjectGenerationException](rdgGenerator[Payment](using Rdg.seeded(1L)).sample)
+    assert(forTrait.getMessage.contains("Could not construct type at 'Payment'"), forTrait.getMessage)
+    intercept[ObjectGenerationException](rdgGenerator[String](using Rdg.seeded(1L)).sample)
+    intercept[ObjectGenerationException](rdgGenerator[Weekday](using Rdg.seeded(1L)).sample)
+  }
+
   test("a sealed trait fails with core's message, since the JVM does not mark it sealed") {
     val message = failure(rdg[Holder])
     assert(!message.contains("Scala 3 enum"), message)
