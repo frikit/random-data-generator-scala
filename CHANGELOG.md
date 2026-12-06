@@ -25,8 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   call, with one parameter of the field's type, and an interface may give it. Two fields of one name, in the
   case class and a superclass, that are not both the class's own state or both properties fail with a message that
   names both classes, since core tells fields apart by name only. A generated null fails unless it is
-  for an `Option`, as a parameter or inside a collection, where it is `None`. The null that
-  `objectNullProbability` gives a parameter with a semantic name, such as `email`, fails like any other. A default
+  for an `Option`, as a parameter or inside a collection, where it is `None`. `objectNullProbability` leaves no
+  parameter null, since the adapter declares each one that is not an `Option` required. A default
   and the content of a field override's value are passed as they are. An override for the Java collection that a parameter is generated as
   comes before a type override for its elements, and its elements become the declared Scala type. A generated
   `Set` and a generated `Map` are an insertion-ordered set and map of this module, so they iterate in the order
@@ -53,9 +53,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   name; a test whose `afterEach` fails after it passed is reported, also under a test transform of the suite itself,
   and one that an assumption skips is not. Like the ScalaTest module it has its own seed contract and calls only
   the public `Rdg`.
-- The modules build against random-data-generator-core at commit `d0d38f667db0` (`1.0.0-dev.d0d38f667db0`), whose
+- The modules build against random-data-generator-core at commit `8b5f659f4bf7` (`1.0.0-dev.8b5f659f4bf7`), whose
   changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
   kRandom, which random-data-generator continues, had no Scala module, so these modules have no predecessor.
 - The modules are compiled with Scala 3.3.9, the 3.3 LTS line, and depend on its `scala3-library_3`.
+
+### Changed
+
+- The case class adapter tells core, through `ObjectConstructionAdapter.requiresValue`, that each parameter of a case
+  class's constructor that is not an `Option` needs a value, so `objectNullProbability` above 0 no longer leaves one
+  null. Such a parameter, one with a semantic name such as `email` or `street` included, failed with "resolved to
+  null" for some seeds; it now gets a generated value. A `var` that core fills after construction, and the fields of
+  a Java class, may still be left null. No value that generated before changes, since each parameter this affects
+  failed before: with a seed, only the parameters that the draw left null change, from a failure to a value, and the
+  other members keep the values of their own streams; with a caller's own `Random` and no seed, which all members
+  share, the members generated after such a parameter now take their values from where it left that stream. The
+  null message no longer names
+  `objectNullProbability` among its causes.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-scala/commits/main

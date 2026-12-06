@@ -58,6 +58,12 @@ which parameters core generates:
   and so is each private field that no setter writes (a `private var`), which is the class's own state. The other
   settable fields still at `0`, `false` or `null`, those of a `var` with a setter or of a Java bean property, are
   filled by core.
+- In `requiresValue`, each parameter of the only constructor that is not an `Option` is required, so
+  `objectNullProbability` leaves none null. Core asks only after its draw has come up null, so the draw is made
+  whatever the answer: with a seed, a parameter that the draw did not leave null keeps its value, and only one that
+  it did changes, from a failure to a generated value. With a caller's own `Random` and no seed, members share one
+  stream, so the members generated after such a parameter take their values from where it left the stream. The answer for a field and for a class the
+  adapter does not support is `false`; changing either answer changes seeded output.
 
 For a seeded configuration core derives each member's stream from the seed and the member's name, so a rule for one
 parameter leaves the others' values alone.

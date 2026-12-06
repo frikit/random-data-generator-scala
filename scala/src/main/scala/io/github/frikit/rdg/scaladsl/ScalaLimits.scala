@@ -116,20 +116,19 @@ private[scaladsl] object ScalaLimits {
     s"Excluded ${parameter(owner, name)} has no default value and is not an Option, so it still needs a value. " +
       "Remove the exclusion, or give the parameter a default."
 
-  private val nullCauses = "Core gives null for a nested object past objectMaxDepth (5 levels by default), for " +
-    "objectNullProbability above 0, where an override gives null, and to cut a cycle through a class that is not a " +
-    "case class, such as a Java bean that holds the case class being built."
+  private val nullCauses = "Core gives null for a nested object past objectMaxDepth (5 levels by default), where " +
+    "an override gives null, and to cut a cycle through a class that is not a case class, such as a Java bean that " +
+    "holds the case class being built."
 
   def nullValue(owner: Class[?], name: String): String =
     s"The ${parameter(owner, name)} resolved to null, which only an Option takes (as None): this module passes no " +
-      s"null to a case class. $nullCauses Raise objectMaxDepth for case classes nested deeper, lower " +
-      "objectNullProbability, break such a cycle with a default or a field override, or declare the parameter as an " +
-      "Option."
+      s"null to a case class. $nullCauses Raise objectMaxDepth for case classes nested deeper, break such a cycle " +
+      "with a default or a field override, or declare the parameter as an Option."
 
   def nullElement(owner: Class[?], name: String): String =
     s"An element of ${parameter(owner, name)} resolved to null, which a Scala collection of this module never " +
-      s"holds. $nullCauses Raise objectMaxDepth, lower objectNullProbability, break such a cycle with a default or a " +
-      "field override, or use a collection of Options."
+      s"holds. $nullCauses Raise objectMaxDepth, break such a cycle with a default or a field override, or use a " +
+      "collection of Options."
 
   private val recursionLimit = "Recursive case classes, directly or through an Option, a collection or an array, " +
     "are not supported in this version: core would cut the cycle where the class comes round again, with null or " +

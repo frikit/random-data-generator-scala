@@ -80,20 +80,46 @@ class CaseClassAdapterTest extends munit.FunSuite {
     assertEquals(rdg[Optionals](using nullOptional), Optionals(None, None))
   }
 
-  test("a null for a parameter that is not an Option fails clearly") {
-    val failure = intercept[Exception](rdg[Nullable](using session(3L, _.objectNullProbability(1.0))))
-    assert(messages(failure).contains("parameter 'label' of io.github.frikit.rdg.scaladsl.Nullable resolved to null"))
-    // A parameter with a semantic name, such as street, takes the null probability as any other does, also inside an
-    // Option, whose content is a case class of its own.
-    for (
-      attempt <- List(
-        () => rdg[Address](using session(3L, _.objectNullProbability(1.0))),
-        () => rdg[Optionals](using session(3L, _.objectNullProbability(1.0)))
-      )
-    ) {
-      val message = messages(intercept[Exception](attempt()))
-      assert(message.contains("parameter 'street' of io.github.frikit.rdg.scaladsl.Address resolved to null"), message)
+  test("objectNullProbability leaves no parameter that is not an Option null, and may leave a var or a Java field") {
+    // Every parameter that is not an Option gets a value, one with a semantic name such as street included, also
+    // inside an Option, whose content is a case class of its own.
+    assertEquals(rdg[Nullable](using session(3L, _.objectNullProbability(1.0))), Nullable("FBdnrHD"))
+    assertEquals(rdg[Address](using session(3L, _.objectNullProbability(1.0))), Address("9573 Union Xing", "Mobile"))
+    assertEquals(
+      rdg[Optionals](using session(3L, _.objectNullProbability(1.0))),
+      Optionals(Some("EBFNBdnuZkmwbx"), Some(Address("1286 Maple Path", "Bloomington")))
+    )
+    // A collection, an Option inside one and a case class inside either are generated whole as well.
+    for (seed <- 0L until 20L; probability <- List(0.5, 1.0)) {
+      val customer = rdg[Customer](using session(seed, _.objectNullProbability(probability)))
+      val addresses = customer.address.toList ++ customer.history
+      assert(customer.firstName != null && customer.balance != null && customer.points != null, customer.toString)
+      assert(addresses.forall(address => address.street != null && address.city != null), customer.toString)
     }
+    // A var that core fills after construction, in the case class or a superclass, may hold null in Scala, and so
+    // may a field of a Java class: the probability still reaches them.
+    given Rdg = session(3L, _.objectNullProbability(1.0))
+    assertEquals(rdg[Vars].label, null)
+    val stateful = rdg[Stateful]
+    assert(stateful.baseNote == null && stateful.traitNote == null, stateful.toString)
+    val config = GeneratorConfig.builder().seed(3L).objectNullProbability(1.0).build()
+    val bean = new ObjectGenerator(classOf[BeanBase], config).generate()
+    assert(bean.getTitle == null && bean.open() == null && bean.secret() == null)
+  }
+
+  test("the adapter requires the parameters of its case classes that are not an Option, and nothing else") {
+    val adapter = new ScalaCaseClassAdapter
+    // The element is not read: the owner and the name find the parameter.
+    def required(owner: Class[?], name: String) = adapter.requiresValue(owner, name, owner)
+    assert(required(classOf[Address], "street") && required(classOf[Address], "city"))
+    assert(required(classOf[Counter], "count"))
+    assert(!required(classOf[Optionals], "first") && !required(classOf[Optionals], "second"))
+    assert(!required(classOf[Address], "zip"), "no parameter of that name")
+    assert(!required(classOf[Vars], "label"), "a var outside the constructor")
+    assert(!required(classOf[Several], "label"), "a case class with two constructors, which the adapter refuses")
+    assert(!required(classOf[WithBaseState], "baseNote"), "an abstract superclass")
+    assert(!required(classOf[BeanBase], "title"), "a Java class")
+    assert(!required(classOf[Some[?]], "value"), "a case class of the scala packages")
   }
 
   test("a case object is its one instance") {

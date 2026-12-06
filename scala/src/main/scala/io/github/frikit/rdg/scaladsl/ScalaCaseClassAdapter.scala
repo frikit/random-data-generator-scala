@@ -56,7 +56,8 @@ import scala.jdk.CollectionConverters.*
  * contains a case class that is being built, directly, in an `Option`, a collection or an array, fails before core
  * is asked: core would cut such a cycle where the class comes round again, with null or an empty collection, so the
  * value would stop one level down. A cycle through a class that core builds itself, such as a Java bean, core cuts
- * the same way; a null that it gives a parameter fails as a null parameter. A null that core generates or that an
+ * the same way; a null that it gives a parameter fails as a null parameter. A parameter that is not an `Option` is
+ * required ([[requiresValue]]), so `objectNullProbability` never leaves one null. A null that core generates or that an
  * override gives for a parameter that is not an `Option`, or for an element of a mapped collection, fails; for an
  * `Option` it is `None`. A default, and what the value of a field override holds, are the caller's and are not checked. The
  * shapes of [[ScalaLimits]] fail with a message that names the limit.
@@ -66,6 +67,16 @@ private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAd
   override def supports(`type`: Class[?]): Boolean =
     classOf[Product].isAssignableFrom(`type`) && !`type`.isInterface && !Modifier.isAbstract(`type`.getModifiers) &&
       !`type`.getName.startsWith("scala.")
+
+  /**
+   * Whether `memberName` is a parameter of the only constructor of a case class that this adapter builds and its type
+   * is not `Option`: such a parameter takes no null, so `objectNullProbability` does not leave it null. Core asks every
+   * adapter about every member, with the constructed class as `ownerType` for a parameter and the declaring class for
+   * a field that it fills; anything else, a `var` that core fills after construction and a class of another
+   * language among them, may hold null and is not required.
+   */
+  override def requiresValue(ownerType: Class[?], memberName: String, member: AnnotatedElement): Boolean =
+    supports(ownerType) && ScalaCaseClassAdapter.requiredParameters.get(ownerType).contains(memberName)
 
   override def construct(context: ObjectConstructionContext[?]): Object = {
     val owner = context.getType
@@ -283,6 +294,18 @@ private[scaladsl] object ScalaCaseClassAdapter {
 
   /** The case classes this thread is building, innermost first: core builds nested values on the caller's thread. */
   private[scaladsl] val building: ThreadLocal[List[Class[?]]] = ThreadLocal.withInitial(() => Nil)
+
+  /**
+   * The names of the parameters of a case class's only constructor whose type is not `Option`, read once per class;
+   * none for a class with more than one constructor, which the adapter refuses to build.
+   */
+  private val requiredParameters: ClassValue[Set[String]] = new ClassValue[Set[String]] {
+    override protected def computeValue(owner: Class[?]): Set[String] = {
+      val constructors = owner.getDeclaredConstructors
+      if (constructors.length != 1) Set.empty
+      else constructors(0).getParameters.filter(_.getType != classOf[Option[?]]).map(_.getName).toSet
+    }
+  }
 
   /**
    * Runs a generation of its own, as `rdg` and the `Generator` syntax start one: nothing is being built inside it, so

@@ -184,11 +184,11 @@ These shapes fail with a message that names the limit and the way out, unless th
   length and unit, which gives a duration without meaning or fails the constructor's range check. Declare a
   `java.time.Duration`, which core generates, or register a type override for `FiniteDuration`.
 - **No generated nulls.** A null for a parameter that is not an `Option`, or for an element of a mapped collection,
-  fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option`, as a parameter or
-  inside a collection, it is `None`. `objectNullProbability` above 0 reaches every parameter that is not a
-  primitive or an `Option` and has no override or constraint that gives its value, one with a semantic name such as
-  `email` or `street` included, so a case class generated with it fails for some seeds; declare such a parameter as
-  an `Option`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels
+  fails, whether an override or `objectMaxDepth` gave it; for an `Option`, as a parameter or inside a collection, it
+  is `None`. `objectNullProbability` leaves no parameter null: the adapter tells core that every parameter that is
+  not an `Option` needs a value, one with a semantic name such as `email` or `street` included, so core generates
+  one where the probability drew null. It still reaches a `var` that core fills after construction and the fields of
+  a Java class, which may hold null. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels
   by default); raise it for deeper case classes. Two values are yours and are passed as they are: a parameter's
   default, `= null` included, and what the value of a field override holds, such as a `List` with a null element.
 - **Not supported:** generic case classes (`Box[T]`), also where the type parameter is inside a Java collection or
@@ -217,8 +217,8 @@ These shapes fail with a message that names the limit and the way out, unless th
   core's "No generator is registered".
 - **A case class declared inside a method** has its defaults generated, since its class file has no default getters.
 - **A `var` in the body** that other code can set (public, `protected` or `private[scope]`) is core's: one that
-  still holds `0`, `false` or `null` after construction is filled with a generated value, and one that starts with
-  any other value keeps it. A `private var` is the class's own state and keeps what the class gave it, so a value
+  still holds `0`, `false` or `null` after construction is filled with a generated value, which `objectNullProbability`
+  may make null where the type is not a primitive, and one that starts with any other value keeps it. A `private var` is the class's own state and keeps what the class gave it, so a value
   that the class memoizes there, such as a hash code, stays right. The same holds for the fields of a superclass: a
   Java bean property and a field that is not private are filled, a private field without a setter is not. A setter
   is an instance method `setName` (or the `name_=` of a `var`) that other code can call, with one parameter of the

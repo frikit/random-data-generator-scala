@@ -17,7 +17,7 @@ object app extends ScalaModule {
     sys.props.get("rdg.version").orElse(Task.env.get("RDG_VERSION")).getOrElse("1.0.0-SNAPSHOT")
   }
   def rdgCoreVersion = Task.Input {
-    sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("1.0.0-dev.d0d38f667db0")
+    sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("1.0.0-dev.8b5f659f4bf7")
   }
 
   // Core and the modules come from the repository's own Maven repository, everything else from Maven Central;

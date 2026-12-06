@@ -105,10 +105,14 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     names the class, the parameter, the path and the cycle. An exclusion, an override or a kept default comes first,
     so they are the way out. Core would otherwise cut the cycle where the class comes round again, with null or an
     empty collection, so the value would stop one level down.
-  - **Nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, and the
-    message names `objectMaxDepth` (core gives null past it for a case class nested that deep) and
-    `objectNullProbability` (which core applies to a parameter with a semantic name, such as `street`, too); a null `Optional`, and a null that an override gives for an `Option` parameter, is
-    `None`. A kept default and the content of a field override's value are not checked: they are the caller's. A
+  - **Nulls.** `requiresValue` tells core that a parameter of the only constructor whose type is not `Option` needs
+    a value, so `objectNullProbability` leaves none null; core asks every adapter after the draw has come up null,
+    with the constructed class as `ownerType` for a parameter and the declaring class for a field, and the adapter
+    answers `false` for a field, a class it does not support and an `Option`. The parameter names are read once per
+    class (`requiredParameters`, a `ClassValue`). A null for a parameter that is not an `Option`, or for an element
+    of a collection, fails, and the message names `objectMaxDepth` (core gives null past it for a case class nested
+    that deep), an override and a cycle that core cuts; a null `Optional`, and a null that an override gives for an
+    `Option` parameter, is `None`. A kept default and the content of a field override's value are not checked: they are the caller's. A
     constructor that throws is reported with the class.
 - **`OrderedSet.scala`, `OrderedMap.scala`**: the `Set` and the `Map` that a generated one is, private to the
   package: insertion-ordered, hash-indexed and serializable, each over a `VectorMap`.
