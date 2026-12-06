@@ -63,6 +63,75 @@ class AdapterLimitsTest extends munit.FunSuite {
     assertMentions(failure(rdg[WithUsing]), "parameter 'ordering'", "never looks up a given instance")
   }
 
+  test("a trait, an abstract class or a JVM enum as the root names the way out, a type override") {
+    import io.github.frikit.rdg.generator.{Generator, GeneratorConfig}
+    assertMentions(
+      failure(rdg[Payment]),
+      "is a trait or an abstract class",
+      "objectSubtype(classOf[Payment], classOf[",
+      "objectOverride(classOf[Payment]"
+    )
+    assertMentions(failure(rdgList[Payment](2)), "is a trait or an abstract class")
+    assertMentions(failure(rdg[WithBaseState]), "is a trait or an abstract class", "classOf[WithBaseState]")
+    assertMentions(failure(rdg[Weekday]), "is an enum", "a case class that holds it", "classOf[Weekday]")
+
+    val card: Generator[Payment] = () => Card("4111")
+    assertEquals(
+      rdg[Payment](using Rdg(GeneratorConfig.builder().objectOverride(classOf[Payment], card).build())),
+      Card("4111")
+    )
+    val tuesday: Generator[Weekday] = () => Weekday.Tue
+    val days = Rdg(GeneratorConfig.builder().objectOverride(classOf[Weekday], tuesday).build())
+    assertEquals(rdg[Weekday](using days), Weekday.Tue)
+
+    // A type override that fails keeps core's message.
+    val broken: Generator[Payment] = () => throw new IllegalStateException("no payment")
+    val message =
+      failure(rdg[Payment](using Rdg(GeneratorConfig.builder().objectOverride(classOf[Payment], broken).build())))
+    assert(message.contains("no payment") && !message.contains("is a trait or an abstract class"), message)
+  }
+
+  test("a subtype configured for a trait is built, and its own failure is core's, without the trait's way out") {
+    import io.github.frikit.rdg.generator.GeneratorConfig
+    import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
+    val cards = Rdg(GeneratorConfig.builder().seed(1L).objectSubtype(classOf[Payment], classOf[Card]).build())
+    assert(rdg[Payment](using cards).isInstanceOf[Card])
+    assert(rdg[Holder](using cards).payment.isInstanceOf[Card], "a parameter of the trait's type is built too")
+    val ambiguous =
+      Rdg(GeneratorConfig.builder().seed(1L).objectSubtype(classOf[Payment], classOf[AmbiguousPay]).build())
+    for (attempt <- List(() => rdg[Payment](using ambiguous), () => rdgList[Payment](2)(using ambiguous))) {
+      val thrown = intercept[ObjectGenerationException](attempt())
+      val message = failure(throw thrown)
+      assertMentions(message, "io.github.frikit.rdg.scaladsl.AmbiguousPay")
+      assert(!message.contains("nothing says which subclass"), message)
+    }
+  }
+
+  test("a type override for a scalar root that fails keeps core's message") {
+    import io.github.frikit.rdg.generator.{Generator, GeneratorConfig}
+    val broken: Generator[String] = () => throw new IllegalStateException("no text")
+    val message =
+      failure(rdg[String](using Rdg(GeneratorConfig.builder().objectOverride(classOf[String], broken).build())))
+    assert(message.contains("no text") && !message.contains("is core's object generation"), message)
+  }
+
+  test("rdgGenerator gives core's generator, whose failure for a root that core does not build is core's own") {
+    import io.github.frikit.rdg.generator.`object`.exception.ObjectGenerationException
+    val forTrait = intercept[ObjectGenerationException](rdgGenerator[Payment](using Rdg.seeded(1L)).sample)
+    assert(forTrait.getMessage.contains("Could not construct type at 'Payment'"), forTrait.getMessage)
+    intercept[ObjectGenerationException](rdgGenerator[String](using Rdg.seeded(1L)).sample)
+    intercept[ObjectGenerationException](rdgGenerator[Weekday](using Rdg.seeded(1L)).sample)
+    // A root whose class does not say what to generate fails before a generator is returned.
+    for (
+      attempt <- List(
+        () => rdgGenerator[List[String]],
+        () => rdgGenerator[Option[User]],
+        () => rdgGenerator[Either[String, Int]]
+      )
+    )
+      assertMentions(intercept[IllegalArgumentException](attempt()).getMessage, "rdg[A] sees only the class of A")
+  }
+
   test("a sealed trait fails with core's message, since the JVM does not mark it sealed") {
     val message = failure(rdg[Holder])
     assert(!message.contains("Scala 3 enum"), message)

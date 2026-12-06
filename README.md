@@ -94,10 +94,15 @@ a given `Rdg`, each call uses a new unseeded session. A session is not thread-sa
 With the module on the classpath, core's object generation builds a case class through its constructor, with core's
 name semantics, constraints and overrides, and core's annotations such as `@Fake("email")` on the parameter or as
 `@(Fake @field)("email")`; a case object is its one instance. `Option`, `List`, `Vector`, `Seq`, `Set`, `Map`,
-`BigDecimal` and `BigInt` are generated through their Java counterparts. A default parameter value, in any parameter
-list, is kept unless an override names the parameter or its type. A field override gives a value of the parameter's
-declared Scala type, such as `Some("Ada")` for an `Option[String]`; a value of another type fails and names the
-parameter.
+`BigDecimal` and `BigInt` are generated through their Java counterparts. A generated `Set` and a
+generated `Map` are insertion-ordered: they iterate in the order the seed gave their entries, in every JVM run, find
+an entry by its hash code, and are serializable when their entries are. A default
+parameter value, in any parameter list, is kept unless an override names the parameter or its type. A field override
+gives a value of the parameter's declared Scala type, such as `Some("Ada")` for an `Option[String]`; a value of
+another type fails and names the parameter. A type override for a Scala type, such as
+`objectOverride(classOf[BigDecimal], generator)`, gives every value of that type: a parameter, and an element of an
+`Option` or a collection. An override for the Java collection that such a parameter is generated as, such as
+`java.util.List`, comes first, as in core: its elements become the declared Scala type.
 
 ## ScalaTest and MUnit
 
@@ -119,13 +124,24 @@ replay it:
 
 ```text
 random-data-generator: test 'rejects a duplicate customer' of demo.CheckoutSpec failed with seed 8504434773308442864. Override rdgSeed with Some(8504434773308442864L) in the suite to pin it in source.
-Replay with sbt: sbt 'testOnly demo.CheckoutSpec -- -z "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864'
-Replay with Mill: mill app.test.testOnly 'demo.CheckoutSpec' -- -z "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864
+Replay with sbt: sbt 'testOnly demo.CheckoutSpec -- -t "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864'
+Replay with Mill: mill app.test.testOnly 'demo.CheckoutSpec' -- -t "rejects a duplicate customer" -Drdg.scalatest.seed=8504434773308442864
 ```
+
+The first line always starts with `random-data-generator: test '<test>' of <suite> failed with seed <seed>`; it goes
+on with `, pinned by rdgSeed.` for the suite's pin and with `, set by <where>.` for a replay setting.
 
 The replay setting is `rdg.scalatest.seed` (ScalaTest's config map, then the system property, then
 `RDG_SCALATEST_SEED`) or `rdg.munit.seed` (the system property, then `RDG_MUNIT_SEED`). Both printed commands pass it
-as a framework argument, which reaches a forked test JVM too.
+as a framework argument, which reaches a forked test JVM too, and select the failing test alone: ScalaTest by its
+exact name (`-t`), MUnit by `"<suite>.<test>"`. MUnit's commands run the whole suite instead where that selector
+could run another test, as for one of two tests of one name, which MUnit numbers by their order.
+
+A test that did not fail is not reported: not a cancelled or a pending ScalaTest test, nor an MUnit test that an
+assumption skips, also when a teardown after it fails. A test that passed is reported when a teardown after it
+fails, since the teardown may have failed on the test's data: MUnit's `afterEach`, of the suite or of a fixture, and
+in ScalaTest the `afterEach` of a `BeforeAndAfterEach` that comes before `RdgSuite`
+(`with BeforeAndAfterEach with RdgSuite`).
 
 A helper outside the suite, such as a fixture builder in an object, sees the test's session only if it takes one:
 `def customer()(using Rdg): Customer = rdg[Customer]`. Without the `using` clause its `rdg` takes a new unseeded
@@ -145,46 +161,92 @@ These shapes fail with a message that names the limit and the way out, unless th
   (`Chain(next: Option[Chain])`), a collection (`Tree(children: List[Tree])`) or an array (`Grid(cells: Array[Grid])`),
   or through another case class (`Department` and `Employee` that hold each other), fails with a message that names
   the class, the parameter and the cycle. A cycle through a class that is not a case class (a Java bean whose list
-  holds the case class) core cuts itself, with null: as the root value (`rdg[Keeper]`) the case class fails with the
-  null message, which names such a cycle; below the root the bean's member holds nulls or earlier instances. Core
-  breaks the cycles that the adapter refuses with an instance it has already built or with null, not at
-  `objectMaxDepth`: it gave `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode` walk them, made of
-  a dozen shared instances, and cut the chain of `rdg[Chain]` at two links for every seed. A default for the parameter
+  holds the case class) core cuts itself where a type comes round again: a member of the bean whose type is being
+  built is null, and a collection, array or `Optional` of it is empty, so `rdg[Keeper]`'s bean holds an empty list.
+  Where the cycle comes back to the bean's type at a parameter of a case class, that parameter gets the null and
+  fails with the null message, which names such a cycle. The
+  cycles that the adapter refuses, core would cut the same way, where the class comes round again and not at
+  `objectMaxDepth`: a `Tree` would have no children, a `Chain` one link, and a `Loop` would fail at the null, so a
+  case class that contains itself would come out one level deep without a word. A default for the parameter
   (`children: List[Tree] = Nil`), which is kept, or a field override is the way out.
 - **Primitive type arguments.** Scala erases `Option[Int]`, `List[Long]` or `Map[String, Double]` (and `Any`) to
   `Object` in the class file. Declare `Option[java.lang.Integer]`, or give the field an override. Compile-time types
   (a `Mirror`) are an open item before 1.0.
 - **`Option` content loses its name semantics**: `email: Option[String]` gets a random string, not an email address.
-  Emptiness follows `objectOptionalEmptyProbability`; `objectNullProbability` never makes an `Option` `None`.
-- **No nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, whether
-  `objectNullProbability`, an override or `objectMaxDepth` gave it. Core gives null for a case class nested deeper
-  than `objectMaxDepth` (5 levels by default); raise it for deeper case classes.
-- **Not supported:** generic case classes (`Box[T]`), tuples and `Either` as parameters, Scala 3 `enum`s and their
-  cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates; for `rdg[MyEnum]` a type override
-  that picks a case is the way out), case classes inside a class or
-  trait (declare them at the top level or in an object), case classes with more than one constructor, and Scala
-  collections other than `List`, `Vector`, `Seq`, `Set` and `Map` (immutable or `scala.collection`).
+  An `Option` parameter is empty as often as `objectOptionalEmptyProbability` says, which is 0 unless you set it, so
+  it is a `Some` by default; the setting does not reach an `Option` inside a collection, which is a `Some` whatever
+  it says. At either place an `Option` is `None` when core gives null for its content, as it does for a case class
+  that would be nested deeper than `objectMaxDepth`. `objectNullProbability` never makes an `Option` `None`.
+- **An opaque type is its underlying type** in the class file. `code: Code` over a `String` gets what a `String`
+  parameter of that name gets, and the checks of the opaque type's constructor (`Code.apply`) are not run. Give the
+  field an override where the type validates: `objectOverride(classOf[Coupon], "code", generator)`.
+- **`scala.concurrent.duration.FiniteDuration` is not mapped.** Core builds it through its constructor from a random
+  length and unit, which gives a duration without meaning or fails the constructor's range check. Declare a
+  `java.time.Duration`, which core generates, or register a type override for `FiniteDuration`.
+- **No generated nulls.** A null for a parameter that is not an `Option`, or for an element of a mapped collection,
+  fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option`, as a parameter or
+  inside a collection, it is `None`. `objectNullProbability` above 0 reaches every parameter that is not a
+  primitive or an `Option` and has no override or constraint that gives its value, one with a semantic name such as
+  `email` or `street` included, so a case class generated with it fails for some seeds; declare such a parameter as
+  an `Option`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels
+  by default); raise it for deeper case classes. Two values are yours and are passed as they are: a parameter's
+  default, `= null` included, and what the value of a field override holds, such as a `List` with a null element.
+- **Not supported:** generic case classes (`Box[T]`), also where the type parameter is inside a Java collection or
+  an array (`Kennel[A <: Animal](pack: java.util.List[A])`), tuples and `Either` as parameters, Scala 3 `enum`s and
+  their cases (an `enum` that extends `java.lang.Enum` is a JVM enum, which core generates as a parameter; for
+  `rdg[MyEnum]`, of either kind, a type override that picks a case is the way out), case classes inside a class or trait (declare them at the top level or
+  in an object), case classes with more than one constructor, and Scala collections other than `List`, `Vector`,
+  `Seq`, `Set` and `Map` (immutable or `scala.collection`).
 - **`BigDecimal` and `BigInt`** are mapped as a parameter and inside `Option`, `List`, `Vector`, `Seq`, `Set` and
   `Map`; elsewhere, as in `Array[BigDecimal]` or `java.util.List[BigDecimal]`, core fails with "requires one
   unambiguous declared constructor".
+- **A `Set` or a `Map` never loses an entry in conversion.** Entries that core generated as distinct can be equal as
+  Scala values: the Java decimals `1.0` and `1.00` are one Scala `BigDecimal`. Such a `Set`, or a `Map` with such
+  keys, fails and names the parameter, since it would be smaller than its `@Size` or `collectionSize`. Only an
+  override gives such values; core's own decimals keep one scale.
 - **Later parameter lists** are generated like the first; a given instance is never looked up. A parameter of a
-  concrete type is generated, `using` or not; one whose type is a trait or an abstract class fails with this module's
-  message, or with core's "No generator is registered" when it is also a field (`using val`).
-- **Sealed traits** fail with core's "Unsupported type … No generator is registered" message, because the JVM does
-  not mark a Scala sealed trait; register a type override (`objectOverride(classOf[Payment], generator)`).
+  concrete type, a primitive or an array is generated, `using` or not; one whose type is a trait or an abstract class
+  fails with this module's message, or with core's "No generator is registered" when it is also a field (`using val`).
+- **Sealed traits and abstract classes** are not generated on their own, because the JVM does not mark a Scala sealed
+  trait and nothing else says which subclass to build. As a parameter's type one fails with core's "Unsupported type
+  … No generator is registered" message, and as the root (`rdg[Payment]`) with this module's. Name the subclass to
+  build (`objectSubtype(classOf[Payment], classOf[Card])`) or register a type override
+  (`objectOverride(classOf[Payment], generator)`), which serve the root and a parameter alike, or generate one of
+  its case classes. A failure to build the subclass that `objectSubtype` names, or of the override, is core's own.
 - **A class that is not a case class** is built by core alone, so an `Option` or a Scala collection in it fails with
   core's "No generator is registered".
 - **A case class declared inside a method** has its defaults generated, since its class file has no default getters.
-- **A `var` in the body** is core's: a `var` that still holds `0`, `false` or `null` after construction is filled
-  with a generated value, private ones included; one that starts with any other value keeps it.
+- **A `var` in the body** that other code can set (public, `protected` or `private[scope]`) is core's: one that
+  still holds `0`, `false` or `null` after construction is filled with a generated value, and one that starts with
+  any other value keeps it. A `private var` is the class's own state and keeps what the class gave it, so a value
+  that the class memoizes there, such as a hash code, stays right. The same holds for the fields of a superclass: a
+  Java bean property and a field that is not private are filled, a private field without a setter is not. A setter
+  is an instance method `setName` (or the `name_=` of a `var`) that other code can call, with one parameter of the
+  field's type; an interface may give it.
+- **Two fields of one name**, in a case class and a superclass, fail when they need different treatment: one is
+  its class's own state and the other a property (a superclass with a private `memo` and a case class with
+  `var memo`), or both are private and one setter stands for both. Core tells the fields of an object apart by
+  their names only, so it would fill both or neither; the failure names both classes. Rename one of the fields. A
+  constructor parameter of a superclass field's name is not refused: the constructor sets the parameter, and the
+  superclass's field keeps what its class gave it, since core fills no field of a parameter's name.
 - **Scala 3 only**: classes compiled by Scala 2 have no parameter names and fail. No Scala 2.13 build.
-- **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); an
+- **Test integrations:** synchronous ScalaTest styles only (an async suite does not compile with `RdgSuite`); a
+  ScalaTest suite with a fixture parameter (`FixtureAnyFunSuite` and the other `FixtureAny*` styles) has the session
+  only when its `withFixture(test: OneArgTest)` runs the test as `withFixture(test.toNoArgTest(fixture))`, which is
+  what passes it through `RdgSuite`, and not as `test(fixture)`; an
   MUnit test that returns a `Future` sees the session only in its synchronous part; no session outside a test (suite
   body, `beforeAll`, `beforeEach`, `afterEach`, `afterAll`; an MUnit `FunFixture`'s setup has it); the session is on
   the test's thread only, so in an `IO`, a `Future` or a thread the test starts `rdgSession` fails, and a session read
   on the test's thread is passed in (`val session = rdgSession`, then `rdg[A](using session)`); a seed only, no
   core recipe yet; a test name with a quote, backslash, `$` or backtick makes the replay command select the whole
-  suite; the Mill line names the test module only when it runs under Mill with a plain module path (it reads Mill's
+  suite, and in MUnit's so does a character that cannot be seen, such as a tab, which MUnit's runner writes as an
+  escape. MUnit's selector is a glob, in which a `*` of the test's name and each `$` of a nested suite's class name
+  is a wildcard: its replay command runs the whole suite as well when the selector could match another test of the
+  suite under a name MUnit's runner can give it (two tests of one name, a test named like the numbered form of
+  another, `x-1`, or a wildcard that matches another test's name), and when the suite overrides `munitTests()`
+  and replaces the tests it gets from `super`. In ScalaTest, the teardown of a trait that comes after `RdgSuite` in
+  the `with` list runs out of its sight, so when it fails the suite aborts without the seed. The
+  Mill line names the test module only when it runs under Mill with a plain module path (it reads Mill's
   sandbox directory, `out/<module>/<task>.dest/sandbox`).
 
 ## Build and verify locally

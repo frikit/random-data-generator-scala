@@ -4,17 +4,20 @@
  * Licensed under the MIT License. See LICENSE in the project root for license information.
  */
 
-package io.github.frikit.rdg.scaladsl
+package io.github.frikit.rdg.scalatest
 
 import java.util.Random
 import scala.jdk.CollectionConverters.*
 
 /**
- * The seed contract that the ScalaTest and MUnit integrations share, the JUnit extension's: a replay setting is the
- * seed the test uses; else the suite's pin; else a seed drawn at random for the test, reported on failure with the
- * commands that replay it. Not public API: the integrations of this repository call it.
+ * The seed contract of [[RdgSuite]], the JUnit extension's: a replay setting is the seed the test uses; else the
+ * suite's pin; else a seed drawn at random for the test, reported on failure with the commands that replay it.
+ *
+ * The MUnit module has the same object in its own package, and the two are kept the same. Each module has its
+ * own, so that neither calls a declaration of the Scala module that is not public API: the modules are versioned
+ * apart, and nothing checks such a declaration for compatibility.
  */
-private[rdg] object RdgTestSeeds {
+private[scalatest] object RdgTestSeeds {
 
   /** A test's seed: whether it was set (a replay setting or the suite's pin), and where it came from. */
   final case class Seed(value: Long, pinned: Boolean, source: String)
@@ -45,7 +48,8 @@ private[rdg] object RdgTestSeeds {
 
   /**
    * The failure report of a test: its seed, how to pin it in source, and one replay command per build tool, each a
-   * label and the command.
+   * label and the command. The first line starts with `random-data-generator: test '<test>' of <suite> failed with
+   * seed <seed>` however the seed was set: that text is promised to tools that read the report.
    */
   def failureReport(suite: String, test: String, seed: Seed, replays: List[(String, String)]): String = {
     val headline =
@@ -53,7 +57,7 @@ private[rdg] object RdgTestSeeds {
         s"random-data-generator: test '$test' of $suite failed with seed ${seed.value}. " +
           s"Override rdgSeed with Some(${seed.value}L) in the suite to pin it in source."
       else if (seed.source == "rdgSeed")
-        s"random-data-generator: test '$test' of $suite failed with pinned seed ${seed.value} (rdgSeed)."
+        s"random-data-generator: test '$test' of $suite failed with seed ${seed.value}, pinned by rdgSeed."
       else s"random-data-generator: test '$test' of $suite failed with seed ${seed.value}, set by ${seed.source}."
     (headline :: replays.map { case (tool, command) => s"Replay with $tool: $command" }).mkString(System.lineSeparator)
   }

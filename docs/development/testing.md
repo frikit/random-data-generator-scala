@@ -8,9 +8,9 @@ values.
 
 | Where | Framework | Runs | Purpose |
 | --- | --- | --- | --- |
-| `scala/src/test` | MUnit (Scala), two Java fixtures | `sbt scala/test` | Sessions, the `Generator` syntax, the adapter, its limits, pinned seeded values, and the shared seed contract. |
-| `scalatest/src/test` | ScalaTest `AnyFunSuite` | `sbt scalatest/test` | `RdgSuite` for ScalaTest: seed precedence, the report, replay, the session per test. |
-| `munit/src/test` | MUnit | `sbt munit/test` | `RdgSuite` for MUnit, the same contract, failed `Future`s and skipped tests. |
+| `scala/src/test` | MUnit (Scala), eight Java fixtures | `sbt scala/test` | Sessions, the `Generator` syntax, the adapter, its limits, and pinned seeded values. |
+| `scalatest/src/test` | ScalaTest `AnyFunSuite` | `sbt scalatest/test` | `RdgSuite` for ScalaTest: seed precedence, the report and which tests get one, replay, the session per test, and the seed contract. |
+| `munit/src/test` | MUnit | `sbt munit/test` | `RdgSuite` for MUnit, the same contract, failed `Future`s, skipped tests and failed teardowns. |
 | `examples/` | each project's own | `scripts/verify_examples_local.sh` | Standalone sbt and Mill consumers against the modules published into `.rdg-local-repo/`, and one run of each printed replay command. |
 
 The test integrations are tested by running fixture suites inside a test: ScalaTest fixtures through `Suite.run`
@@ -40,10 +40,12 @@ Every test runs against core at `coreRevision` (`rdg.properties`). After you mov
 each failure against core's changelog:
 
 - `RdgSessionTest` compares the API with core; both sides move together, so it should still pass.
-- `SeededOutputPinTest` pins literal values; it fails when core changes values. Follow core's changelog, and get the
-  change approved before updating the pins.
+- `SeededOutputPinTest` pins literal values, and `CollectionConversionTest` the enum order that seed 5 gives; they
+  fail when core changes values. Follow core's changelog, and get the change approved before updating the pins.
 - `AdapterLimitsTest` checks core's message for a sealed trait ("Unsupported type at …", "No generator is
-  registered"); it fails when core rewords it.
+  registered"); it fails when core rewords it. The messages for a root that core cannot construct depend on the
+  context of core's failure naming the root as its `ownerType`, with a category other than `CUSTOM_GENERATOR`; the
+  same test fails when core changes that.
 
 ## Test patterns to reuse
 
@@ -52,11 +54,12 @@ each failure against core's changelog:
 | Equivalence with core | `RdgSessionTest` | You touch `Rdg` or the top-level functions. |
 | Pinned values | `SeededOutputPinTest` | You touch anything that decides values. |
 | Construction contract | `CaseClassAdapterTest` | You touch which parameters the adapter generates, keeps at their default or converts, or which element carries their annotations. |
-| Class shapes | `CaseClassShapesTest` | You touch lazy vals, nulls, nesting depth, later parameter lists, body vars, enums or the override type check. |
+| Collection conversion | `CollectionConversionTest` | You touch how a Java collection becomes a Scala one: its order, its class and its size. |
+| Class shapes | `CaseClassShapesTest` | You touch lazy vals, nulls, nesting depth, later parameter lists, body vars and private state, enums or the override type check. |
 | Recursion | `RecursionTest` | You touch how the adapter refuses a case class that contains itself; it runs 300 seeds of each shape under a time limit. |
 | Limits | `AdapterLimitsTest`, `AdapterEdgeCasesTest` | You add or change a limit's message. |
 | Generator syntax | `GeneratorSyntaxTest` | You touch the extension methods. |
-| Seed contract | `RdgTestSeedsTest` | You touch the precedence, the report or the quoting. |
+| Seed contract | `RdgTestSeedsTest` (both test modules) | You touch the precedence, the report or the quoting; change both modules' `RdgTestSeeds` together. |
 | Replay end to end | `RdgSuiteTest` (both test modules), `ReplayExampleTest` (both examples) | You touch the seed or the replay commands. |
 
 ## The gate

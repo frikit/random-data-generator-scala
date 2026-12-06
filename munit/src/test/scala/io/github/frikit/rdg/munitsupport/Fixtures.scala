@@ -132,6 +132,124 @@ class FutureFixture(options: Options) extends Fixture(options) {
   }
 }
 
+/** An assumption that fails inside a Future that the test waits for: MUnit unwraps it and skips the test. */
+class WrappedSkipFixture(options: Options) extends Fixture(options) {
+  test("skipped") {
+    record()
+    throw new java.util.concurrent.ExecutionException(new org.junit.AssumptionViolatedException("not here"))
+  }
+}
+
+/** A suite whose teardown fails: after a test that passed, after one that failed, and after one that was skipped. */
+class TeardownFixture(options: Options, body: () => Unit) extends Fixture(options) {
+  override def afterEach(context: AfterEach): Unit = throw new IllegalStateException("simulated teardown failure")
+  test("generates, then its teardown fails") {
+    record()
+    body()
+  }
+}
+
+/**
+ * A suite with a test transform of its own, which MUnit applies after RdgSuite's, and a teardown that fails after a
+ * test that passed.
+ */
+class TransformedFixture(wrap: munit.Test => munit.Test, teardown: () => Unit) extends Fixture(Options()) {
+  override def munitTestTransforms: List[TestTransform] =
+    super.munitTestTransforms :+ new TestTransform("the suite's own", wrap)
+  override def afterEach(context: AfterEach): Unit = teardown()
+  test("generates under a transform of the suite") {
+    record()
+  }
+}
+
+/**
+ * Two tests, one of whose names ends with the other's: a replay must select the failing one only. MUnit's test
+ * framework creates the suite through the constructor without parameters, where no test fails.
+ */
+class SiblingNamesFixture(fails: Boolean) extends Fixture(Options()) {
+  def this() = this(fails = false)
+  test("adds") {
+    record()
+    if (fails) fail("simulated")
+  }
+  test("v2.adds") {
+    record()
+  }
+}
+
+/**
+ * Tests of the given names, in that order. The one whose position the system property `rdg.test.fails` holds
+ * fails: MUnit's test framework creates a suite through the constructor without parameters.
+ */
+abstract class NamedTestsFixture(names: String*) extends Fixture(Options()) {
+  private val failing = sys.props.get("rdg.test.fails")
+  names.zipWithIndex.foreach { (name, position) =>
+    test(name) {
+      record()
+      if (failing.contains(position.toString)) fail("simulated")
+    }
+  }
+}
+
+/** A suite that gives the runner its tests in another order than it declares them. */
+class ReorderedFixture extends NamedTestsFixture("b", "a") {
+  override def munitTests(): Seq[Test] = super.munitTests().sortBy(_.name)
+}
+
+/** A test whose own name is what MUnit's runner calls the second of two other tests. */
+class NumberedNameFixture extends NamedTestsFixture("x", "x", "x-1")
+
+/** A test whose name holds MUnit's wildcard, which matches the name of another test too. */
+class WildcardNameFixture extends NamedTestsFixture("a*", "ab", "other")
+
+/** A suite that gives the runner other tests than RdgSuite's: each wrapped once more. */
+class RewrappedFixture extends NamedTestsFixture("fails", "passes") {
+  override def munitTests(): Seq[Test] = super.munitTests().map(test => test.withBody(() => test.body()))
+}
+
+/**
+ * Tests whose names MUnit's runner does not take as they are: it numbers the second of two tests of one name, and
+ * writes a character that cannot be seen, such as a tab, as its escape.
+ */
+class RunnerNamesFixture(fails: String) extends Fixture(Options()) {
+  def this() = this(sys.props.getOrElse("rdg.test.fails", ""))
+  var suiteSetups = 0
+  override def beforeAll(): Unit = suiteSetups += 1
+  test("same") {
+    record()
+  }
+  test("same") {
+    record()
+    if (fails == "second") fail("simulated")
+  }
+  test("with a\ttab") {
+    record()
+    if (fails == "tab") fail("simulated")
+  }
+}
+
+/** A suite that gives its tests once only: asked again, it gives none, or fails. */
+class TestsOnceFixture(again: () => Seq[munit.Test]) extends Fixture(Options()) {
+  private var asked = false
+  override def munitTests(): Seq[Test] =
+    if (asked) again()
+    else {
+      asked = true
+      super.munitTests()
+    }
+  test("fails") {
+    record()
+    fail("simulated")
+  }
+}
+
+/** The same suite as a nested class, whose name holds a `$`. */
+object Nested {
+  class SiblingNamesFixture(fails: Boolean) extends io.github.frikit.rdg.munitsupport.SiblingNamesFixture(fails) {
+    def this() = this(fails = false)
+  }
+}
+
 /** A test transform before RdgSuite's that throws instead of returning a Future. */
 class ThrowingFixture(options: Options) extends Fixture(options) {
   override def munitTestTransforms: List[TestTransform] =

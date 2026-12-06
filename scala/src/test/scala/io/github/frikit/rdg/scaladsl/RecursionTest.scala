@@ -14,9 +14,10 @@ import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.util.{Failure, Success, Try}
 
 /**
- * A case class that contains itself is refused before core is asked. Core would break the cycle with an instance it
- * has already built or with null, which gave towers of shared instances: up to 54 million nodes for a Tree, counted
- * as toString, equals and hashCode walk it, and rdg[Forest] did not finish for some seeds.
+ * A case class that contains itself is refused before core is asked. The pinned core would cut the cycle where the
+ * class comes round again, so the value would stop one level down; an earlier core reused instances it had already
+ * built, which gave towers of shared instances: up to 54 million nodes for a Tree, and rdg[Forest] did not finish
+ * for some seeds. The surveys below require the recursion message for every seed, so neither kind of value passes.
  */
 class RecursionTest extends munit.FunSuite {
 
@@ -85,7 +86,7 @@ class RecursionTest extends munit.FunSuite {
   }
 
   test("a case class that contains itself through an array fails the same way") {
-    // Core built these as towers of up to 47 million nodes from at most 11 instances, with a null cell.
+    // An earlier core built these as towers of up to 47 million nodes from at most 11 instances, with a null cell.
     assertEquals(survey(seed => rdg[Grid](using Rdg.seeded(seed)))(_.cells.toList.filter(_ != null)), 300)
     assertEquals(survey(seed => rdg[Shelf](using Rdg.seeded(seed)))(_.rows.toList.flatten.filter(_ != null)), 300)
     val grid = messages(intercept[Exception](rdg[Grid](using Rdg.seeded(1L))))
@@ -93,11 +94,16 @@ class RecursionTest extends munit.FunSuite {
     assert(grid.contains("(Grid -> Grid)"), grid)
   }
 
-  test("a case class that contains itself through a class that is not a case class fails with a null that names it") {
-    // Core cuts the cycle at the bean with null, so the null message names such a cycle as one of its causes.
-    val keeper = messages(intercept[Exception](rdg[Keeper](using Rdg.seeded(1L))))
-    assert(keeper.contains("parameter 'bean' of io.github.frikit.rdg.scaladsl.Keeper resolved to null"), keeper)
-    assert(keeper.contains("to cut a cycle through a class that is not a case class"), keeper)
+  test("a cycle through a class that is not a case class is cut by core, and a null it gives a parameter is named") {
+    // Core leaves a member whose type is being built null, and a collection of it empty, the root included.
+    val keepers = rdgList[Keeper](5)(using Rdg.seeded(1L))
+    assert(keepers.forall(keeper => keeper.bean != null && keeper.bean.keepers.isEmpty), keepers.toString)
+    val tenants = rdgList[Tenant](5)(using Rdg.seeded(1L))
+    assert(tenants.forall(tenant => tenant.lodge != null && tenant.lodge.tenant == null), tenants.toString)
+    // Where the cycle comes back to the bean's type at a parameter of a case class, the null message names the cause.
+    val lodger = messages(intercept[Exception](rdg[Lodger](using Rdg.seeded(1L))))
+    assert(lodger.contains("parameter 'lodge' of io.github.frikit.rdg.scaladsl.Tenant resolved to null"), lodger)
+    assert(lodger.contains("to cut a cycle through a class that is not a case class"), lodger)
   }
 
   test("a field override that generates a bean holding a case class that is being built is not refused") {

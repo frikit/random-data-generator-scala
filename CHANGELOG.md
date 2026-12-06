@@ -11,19 +11,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `io.github.frikit:random-data-generator-scala_3`, a new module: the session type `Rdg` (`Rdg(config)`,
   `Rdg.seeded(Long)`, `Rdg.seeded(String)`, `Rdg.unseeded()`), which holds a core `GeneratorConfig` and one
   `ObjectGenerator` per class so that repeated calls continue one stream; `rdg[A]`, `rdgList[A](n)` and
-  `rdgGenerator[A]`, which take the given `Rdg` or a new unseeded one; `sample`, `take(n)` and `lazyList` on core's
+  `rdgGenerator[A]`, which take the given `Rdg` or a new unseeded one; the failure of `rdg[A]` and `rdgList[A](n)`
+  for a root that is a scalar, an enum, a trait or an abstract class names the way out (a type override, and
+  `objectSubtype` for a trait or an abstract class), while a failing type override or subclass named by `objectSubtype` keeps core's failure, and the
+  generator that `rdgGenerator[A]` gives is core's, with core's failure when it generates (a Scala collection,
+  `Option`, tuple or `Either` as `A` fails at the call, as in `rdg[A]`); `sample`, `take(n)` and `lazyList` on core's
   `Generator`; and a core `ObjectConstructionAdapter` that builds case classes through their constructor, keeps
-  their defaults unless an override names the parameter or its type, maps `Option`, `List`, `Vector`, `Seq`, `Set`,
-  `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. The shapes it does not support, a case
-  class that contains itself among them, fail with a message that names the limit; the README lists them.
+  their defaults unless an override names the parameter or its type, applies a type override for a Scala type to
+  parameters and to the elements of an `Option` or a collection alike, maps `Option`, `List`, `Vector`, `Seq`, `Set`,
+  `Map`, `BigDecimal` and `BigInt`, and returns a case object's instance. After construction core fills a `var`
+  that other code can set while it holds `0`, `false` or `null`; a `private var`, and any private field without a
+  setter, keeps what the class gave it; a setter is an instance method `name_=` or `setName` that other code can
+  call, with one parameter of the field's type, and an interface may give it. Two fields of one name, in the
+  case class and a superclass, that are not both the class's own state or both properties fail with a message that
+  names both classes, since core tells fields apart by name only. A generated null fails unless it is
+  for an `Option`, as a parameter or inside a collection, where it is `None`. The null that
+  `objectNullProbability` gives a parameter with a semantic name, such as `email`, fails like any other. A default
+  and the content of a field override's value are passed as they are. An override for the Java collection that a parameter is generated as
+  comes before a type override for its elements, and its elements become the declared Scala type. A generated
+  `Set` and a generated `Map` are an insertion-ordered set and map of this module, so they iterate in the order
+  the seed gave their entries, the same in every JVM run, find an entry by its hash code, are serializable when
+  their entries are, and print as `Set(...)` and `Map(...)`; one that would lose an entry in conversion, as a `Map`
+  whose keys core generated as the Java decimals `1.0` and `1.00`, fails and names the parameter instead of being
+  smaller than its size constraint. The shapes it does not support, a case
+  class that contains itself and a type parameter anywhere in a parameter's type among them, fail with a message
+  that names the limit; the README lists them.
 - `io.github.frikit:random-data-generator-scalatest_3`, a new module: `RdgSuite`, which gives each test of a
   synchronous ScalaTest suite its own session, seeded by `rdg.scalatest.seed` (config map, system property, or
   `RDG_SCALATEST_SEED`), else the suite's `rdgSeed`, else a random seed, and prints the seed and sbt and Mill replay
-  commands when the test fails. The session is on the test's thread only: in an `IO`, a `Future` or a thread the test
-  starts, `rdgSession` fails and a session read on the test's thread is passed in with `using`.
+  commands, which select that test alone (`-t`), when the test fails, or when it passed and a teardown that runs after
+  it below `RdgSuite`, such as the `afterEach` of a `BeforeAndAfterEach` mixed in before it, fails. A cancelled or a
+  pending test is not reported, also when a teardown after it fails. The report's first line starts with
+  `random-data-generator: test '<test>' of <suite> failed with seed <seed>`, whether the seed was random, pinned by
+  `rdgSeed` or set for a replay. The session is on
+  the test's thread only: in an `IO`, a `Future` or a thread the test starts, `rdgSession` fails and a session read on
+  the test's thread is passed in with `using`. The module has its own seed contract and calls nothing of
+  `random-data-generator-scala_3` but the public `Rdg`, so the two can be upgraded apart.
 - `io.github.frikit:random-data-generator-munit_3`, a new module: the same `RdgSuite` for MUnit's `FunSuite`, seeded
-  by `rdg.munit.seed` (system property, or `RDG_MUNIT_SEED`).
-- The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), whose
+  by `rdg.munit.seed` (system property, or `RDG_MUNIT_SEED`). Its replay commands select the test as
+  `"<suite>.<test>"`, and run the whole suite where that could run another test, as for one of two tests of one
+  name; a test whose `afterEach` fails after it passed is reported, also under a test transform of the suite itself,
+  and one that an assumption skips is not. Like the ScalaTest module it has its own seed contract and calls only
+  the public `Rdg`.
+- The modules build against random-data-generator-core at commit `d0d38f667db0` (`1.0.0-dev.d0d38f667db0`), whose
   changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
   kRandom, which random-data-generator continues, had no Scala module, so these modules have no predecessor.
 - The modules are compiled with Scala 3.3.9, the 3.3 LTS line, and depend on its `scala3-library_3`.

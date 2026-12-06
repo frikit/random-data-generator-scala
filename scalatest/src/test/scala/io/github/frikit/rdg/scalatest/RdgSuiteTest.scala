@@ -9,6 +9,8 @@ package io.github.frikit.rdg.scalatest
 import io.github.frikit.rdg.scaladsl.*
 import org.scalatest.funsuite.AnyFunSuite
 
+import scala.jdk.CollectionConverters.*
+
 /**
  * The seed contract of RdgSuite, the JUnit extension's: a replay setting, then the suite's pin, then a random seed per
  * test; the report of a failing test; and a session per test.
@@ -16,9 +18,9 @@ import org.scalatest.funsuite.AnyFunSuite
 class RdgSuiteTest extends AnyFunSuite {
 
   private val SeedLine =
-    """Replay with sbt: sbt 'testOnly ([\w.$]+) -- -z "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)'""".r
+    """Replay with sbt: sbt 'testOnly ([\w.$]+) -- -t "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)'""".r
   private val MillLine =
-    """Replay with Mill: mill (\S+)\.testOnly '([\w.$]+)' -- -z "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)""".r
+    """Replay with Mill: mill (\S+)\.testOnly '([\w.$]+)' -- -t "([^"]+)" -Drdg\.scalatest\.seed=(-?\d+)""".r
 
   test("an unpinned failing test prints its seed and replay commands that reproduce its data") {
     val first = Fixture.run(new FailingFixture())
@@ -56,7 +58,7 @@ class RdgSuiteTest extends AnyFunSuite {
     val replayed = Fixture.run(new TwoTestsFixture(pin = Some(42L)), Map(RdgSuite.SeedSetting -> 7L))
     assert(replayed.seeds == List(7L, 7L))
     val report = Fixture.run(new FailingFixture(pin = Some(42L))).reports.head
-    assert(report.contains("failed with pinned seed 42 (rdgSeed)."), report)
+    assert(report.contains("failed with seed 42, pinned by rdgSeed."), report)
     assert(report.contains("-Drdg.scalatest.seed=42"), report)
   }
 
@@ -126,9 +128,114 @@ class RdgSuiteTest extends AnyFunSuite {
     assert(suite.reports.size == 1 && suite.reports.head.contains("test 'throws'"), suite.reports.toString)
   }
 
+  test("a cancelled or a pending test has not failed, and is not reported") {
+    val run = Fixture.run(new NotRunFixture())
+    assert(run.values.size == 2 && run.failed == 0)
+    assert(run.reports == Nil)
+    for (pends <- List(false, true)) {
+      val suite = new InterruptedFixture(pends)
+      val ignore: org.scalatest.Reporter = _ => ()
+      suite.run(None, org.scalatest.Args(ignore))
+      assert(suite.reports.toList == Nil, s"a fixture that throws to ${if (pends) "mark pending" else "cancel"}")
+    }
+  }
+
+  test("a teardown that fails after a test that passed is reported with the test's seed") {
+    val suite = new TeardownFixture(() => ())
+    val ignore: org.scalatest.Reporter = _ => ()
+    val status = suite.run(None, org.scalatest.Args(ignore))
+    assert(status.unreportedException.map(_.getMessage) == Some("simulated teardown failure"))
+    assert(suite.reports.size == 1, suite.reports.toString)
+    assert(suite.reports.head.contains("test 'generates, then its teardown fails'"), suite.reports.head)
+    assert(suite.reports.head.contains(s"failed with seed ${suite.seeds.head}."), suite.reports.head)
+  }
+
+  test("a test that fails and whose teardown fails too is reported once") {
+    val suite = new TeardownFixture(() => fail("simulated"))
+    val ignore: org.scalatest.Reporter = _ => ()
+    suite.run(None, org.scalatest.Args(ignore))
+    assert(suite.reports.size == 1, suite.reports.toString)
+  }
+
+  test("a teardown that fails after a cancelled or a pending test is not reported: the test did not fail") {
+    val ignore: org.scalatest.Reporter = _ => ()
+    val endings = List[(String, () => Unit)](
+      "cancelled" -> (() => cancel("the database is not reachable")),
+      "pending" -> (() => { pending; () })
+    )
+    for ((ending, body) <- endings) {
+      val suite = new TeardownFixture(body)
+      val status = suite.run(None, org.scalatest.Args(ignore))
+      assert(status.unreportedException.map(_.getMessage) == Some("simulated teardown failure"))
+      assert(suite.seeds.size == 1 && suite.reports.toList == Nil, s"$ending: ${suite.reports}")
+    }
+    for (pends <- List(false, true)) {
+      val suite = new InterruptedTeardownFixture(pends)
+      val status = suite.run(None, org.scalatest.Args(ignore))
+      assert(status.unreportedException.map(_.getMessage) == Some("simulated teardown failure"))
+      assert(suite.reports.toList == Nil, s"a fixture that throws to ${if (pends) "mark pending" else "cancel"}")
+    }
+  }
+
+  test("a teardown that throws out of runTest is reported, and a setup that fails before the test is not") {
+    val ignore: org.scalatest.Reporter = _ => ()
+    val thrown = new ThrownTeardownFixture()
+    intercept[IllegalStateException](thrown.run(None, org.scalatest.Args(ignore)))
+    assert(thrown.reports.size == 1 && thrown.reports.head.contains("test 'generates'"), thrown.reports.toString)
+    val setup = new SetupFixture()
+    val failure = intercept[IllegalStateException](setup.run(None, org.scalatest.Args(ignore)))
+    assert(failure.getMessage == "simulated setup failure")
+    assert(setup.reports.toList == Nil, "the test generated nothing")
+  }
+
+  /** The names of the tests that ScalaTest's runner starts for these arguments, those after `--` in sbt and Mill. */
+  private def selectedBy(suite: Class[?], arguments: String*): List[String] = SelectedTests.synchronized {
+    SelectedTests.names.clear()
+    org.scalatest.tools.Runner.run(Array("-s", suite.getName) ++ arguments ++
+      Array("-C", classOf[SelectedTests].getName))
+    SelectedTests.names.toList
+  }
+
+  test("the replay command selects the failing test only, also when another test's name holds its name") {
+    val report = Fixture.run(new SiblingNamesFixture(fails = true)).reports.head
+    val SeedLine(_, test, _) = SeedLine.findFirstIn(report).getOrElse(fail(report)): @unchecked
+    assert(test == "adds")
+    assert(selectedBy(classOf[SiblingNamesFixture], "-t", test) == List("adds"))
+    assert(
+      selectedBy(classOf[SiblingNamesFixture], "-z", test).size == 2,
+      "-z takes each test whose name holds the text"
+    )
+  }
+
+  test("a suite with a fixture parameter has the session when it runs the test through toNoArgTest") {
+    val ignore: org.scalatest.Reporter = _ => ()
+    val through = new OneArgFixture(throughNoArgTest = true)
+    through.run(None, org.scalatest.Args(ignore))
+    assert(through.session.isSuccess)
+    val direct = new OneArgFixture(throughNoArgTest = false)
+    direct.run(None, org.scalatest.Args(ignore))
+    assert(direct.session.failed.get.getMessage.contains("exists only while a test runs"))
+  }
+
   test("async suites do not compile with RdgSuite") {
     assertCompiles("new org.scalatest.funsuite.AnyFunSuite with RdgSuite")
     assertTypeError("new org.scalatest.funsuite.AsyncFunSuite with RdgSuite")
+  }
+
+  test("the module names only the public API of the Scala module, which its compatibility check covers") {
+    // The Scala module and this one are versioned apart, so a later Scala module can run with this one. The class
+    // files of this module must then name nothing of it but what its public API keeps: the session type Rdg.
+    val root = java.nio.file.Paths.get(classOf[RdgSuite].getProtectionDomain.getCodeSource.getLocation.toURI)
+    val paths = java.nio.file.Files.walk(root)
+    val named =
+      try {
+        val reference = """io/github/frikit/rdg/scaladsl/([\w$]+)""".r
+        paths.iterator.asScala.filter(_.toString.endsWith(".class")).flatMap { file =>
+          val text = new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.ISO_8859_1)
+          reference.findAllMatchIn(text).map(_.group(1))
+        }.toSet
+      } finally paths.close()
+    assert(named == Set("Rdg", "Rdg$"))
   }
 
   test("a thread a test starts does not keep its session for later tests") {

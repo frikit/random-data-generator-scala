@@ -74,6 +74,22 @@ private[scaladsl] object ScalaLimits {
       "Register a type override that picks a case, GeneratorConfig.builder().objectOverride(classOf[" +
       s"${`type`.getSimpleName}], generator)."
 
+  /** A root without a constructor to call: a trait, an abstract class, or a JVM enum, which core generates as a field only. */
+  def isAbstractRoot(`type`: Class[?]): Boolean =
+    `type`.isEnum || `type`.isInterface || java.lang.reflect.Modifier.isAbstract(`type`.getModifiers)
+
+  def abstractRoot(`type`: Class[?]): String = {
+    val reason =
+      if (`type`.isEnum)
+        "it is an enum, which core generates as a field and not as a root value. Generate a case class that holds it"
+      else
+        "it is a trait or an abstract class, and nothing says which subclass to build (the JVM does not mark a " +
+          "sealed trait). Generate one of its case classes, name the subclass to build, " +
+          s"GeneratorConfig.builder().objectSubtype(classOf[${`type`.getSimpleName}], classOf[<subclass>])"
+    s"rdg[A] cannot generate ${`type`.getName}: $reason, or register a type override that picks a value, " +
+      s"GeneratorConfig.builder().objectOverride(classOf[${`type`.getSimpleName}], generator)."
+  }
+
   def enumCase(owner: Class[?]): String =
     s"Cannot generate ${owner.getName}: it is a case of a Scala 3 enum, and enums are not supported in this version. " +
       "Use a case class, or register a type override for it (GeneratorConfig.builder().objectOverride(type, generator))."
@@ -82,6 +98,13 @@ private[scaladsl] object ScalaLimits {
     s"Cannot generate ${parameter(owner, name)}: its type ${declared.getTypeName} is a Scala collection that this " +
       "version does not map; it maps List, Vector, Seq, Set and Map, immutable or scala.collection. " +
       s"Use one of them, or $overrideHint."
+
+  def lostEntries(owner: Class[?], name: String, generated: Int, kept: Int): String =
+    s"Cannot generate ${parameter(owner, name)}: core generated $generated distinct entries for a Set or a Map of " +
+      s"it, but only $kept are distinct as the Scala values they are converted to, as the Java decimals 1.0 and " +
+      "1.00 are one Scala BigDecimal, so the collection would be smaller than the size that was asked for. Generate " +
+      "entries that differ as Scala values, declare the Java type, such as Set[java.math.BigDecimal], or " +
+      s"$overrideHint."
 
   def usingParameter(owner: Class[?], name: String, raw: Class[?]): String =
     s"Cannot generate ${parameter(owner, name)}: it is no field of the case class, so it belongs to a later " +
@@ -109,8 +132,8 @@ private[scaladsl] object ScalaLimits {
       "field override, or use a collection of Options."
 
   private val recursionLimit = "Recursive case classes, directly or through an Option, a collection or an array, " +
-    "are not supported in this version: core would break the cycle with an instance it has already built or with " +
-    "null, which gives values that share instances without end."
+    "are not supported in this version: core would cut the cycle where the class comes round again, with null or " +
+    "an empty collection, so the value would stop one level down."
 
   def recursive(owner: Class[?], name: String, declared: Type, cycle: List[Class[?]], path: String): String =
     s"Cannot generate ${parameter(owner, name)} (at $path.$name): its type ${declared.getTypeName} contains " +
@@ -126,6 +149,12 @@ private[scaladsl] object ScalaLimits {
   def constructors(owner: Class[?], count: Int): String =
     s"Cannot build ${owner.getName}: it has $count constructors, and this version builds a case class through its " +
       "only constructor."
+
+  def sameName(owner: Class[?], name: String, declaring: List[Class[?]]): String =
+    s"Cannot build ${owner.getName}: ${declaring.map(_.getName).mkString(" and ")} each declare a field '$name', " +
+      "and they do not get the same treatment: one is its class's own state, which is left as the class set it, " +
+      "and the other a property, which is filled; or both are private and one setter stands for both. Core tells " +
+      "the fields of an object apart by their names only, so it would fill both or neither. Rename one of the fields."
 
   def innerClass(owner: Class[?]): String =
     s"Cannot build ${owner.getName}: it is an inner class, whose constructor needs an instance of the enclosing " +
