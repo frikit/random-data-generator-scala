@@ -103,8 +103,8 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     (core builds nested values on the caller's thread). Before core is asked for a parameter, `ScalaTypes.classesIn`
     lists every class its type names; if one is being built, the parameter fails with `ScalaLimits.recursive`, which
     names the class, the parameter, the path and the cycle. An exclusion, an override or a kept default comes first,
-    so they are the way out. Core would otherwise break the cycle with an instance it has already built or with
-    null, which gave towers of a dozen shared instances.
+    so they are the way out. Core would otherwise cut the cycle where the class comes round again, with null or an
+    empty collection, so the value would stop one level down.
   - **Nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, and the
     message names `objectMaxDepth` (core gives null past it for a case class nested that deep) and
     `objectNullProbability` (which core applies to a parameter with a semantic name, such as `street`, too); a null `Optional`, and a null that an override gives for an `Option` parameter, is
@@ -182,10 +182,12 @@ ScalaTest trait, and its `RdgTestSeeds.scala`, `private[munitsupport]`, is the S
   settable field; that is why each `lazy val` holder and bitmap must be named to the context, and each `private
   var`: every `var`'s field is private in the class file, so what tells a `var` that other code sets from the
   class's own state is the setter `name_=`.
-- `objectMaxDepth` does not stop a case class that contains itself: core breaks that cycle with an instance it has
-  already built or with null, whatever the depth. Built that way, a `Tree` with `List[Tree]` children had up to 54
-  million nodes as a tree from about a dozen instances, and `rdg[Chain]` always gave an `Option` chain of two links,
-  which is why the adapter refuses recursion (`RecursionTest`). It refuses a parameter whose type names a case class
+- `objectMaxDepth` does not stop a case class that contains itself: core cuts that cycle where the class comes round
+  again, whatever the depth, leaving the member null and a collection, array or `Optional` of it empty. Built that
+  way, a `Tree` with `List[Tree]` children has no children, a `Chain` one link and a `Loop` a null, which fails. The
+  core this module was first written against reused instances it had already built instead, which gave `Tree`s of
+  up to 54 million nodes from about a dozen instances. Either way the value is not what a recursive case class
+  means, which is why the adapter refuses recursion (`RecursionTest`). It refuses a parameter whose type names a case class
   that is being built, at any depth of type arguments and array components. A cycle through a class that core builds
   itself, such as a Java bean, it cannot see from the parameter's type: core cuts it where a type comes round again,
   with null for a member and an empty collection, array or `Optional`, and where that null reaches a parameter of a

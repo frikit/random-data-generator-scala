@@ -164,10 +164,10 @@ These shapes fail with a message that names the limit and the way out, unless th
   holds the case class) core cuts itself where a type comes round again: a member of the bean whose type is being
   built is null, and a collection, array or `Optional` of it is empty, so `rdg[Keeper]`'s bean holds an empty list.
   Where the cycle comes back to the bean's type at a parameter of a case class, that parameter gets the null and
-  fails with the null message, which names such a cycle. Core
-  breaks the cycles that the adapter refuses with an instance it has already built or with null, not at
-  `objectMaxDepth`: it gave `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode` walk them, made of
-  a dozen shared instances, and cut the chain of `rdg[Chain]` at two links for every seed. A default for the parameter
+  fails with the null message, which names such a cycle. The
+  cycles that the adapter refuses, core would cut the same way, where the class comes round again and not at
+  `objectMaxDepth`: a `Tree` would have no children, a `Chain` one link, and a `Loop` would fail at the null, so a
+  case class that contains itself would come out one level deep without a word. A default for the parameter
   (`children: List[Tree] = Nil`), which is kept, or a field override is the way out.
 - **Primitive type arguments.** Scala erases `Option[Int]`, `List[Long]` or `Map[String, Double]` (and `Any`) to
   `Object` in the class file. Declare `Option[java.lang.Integer]`, or give the field an override. Compile-time types

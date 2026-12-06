@@ -14,9 +14,10 @@ import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.util.{Failure, Success, Try}
 
 /**
- * A case class that contains itself is refused before core is asked. Core would break the cycle with an instance it
- * has already built or with null, which gave towers of shared instances: up to 54 million nodes for a Tree, counted
- * as toString, equals and hashCode walk it, and rdg[Forest] did not finish for some seeds.
+ * A case class that contains itself is refused before core is asked. The pinned core would cut the cycle where the
+ * class comes round again, so the value would stop one level down; an earlier core reused instances it had already
+ * built, which gave towers of shared instances: up to 54 million nodes for a Tree, and rdg[Forest] did not finish
+ * for some seeds. The surveys below require the recursion message for every seed, so neither kind of value passes.
  */
 class RecursionTest extends munit.FunSuite {
 
@@ -85,7 +86,7 @@ class RecursionTest extends munit.FunSuite {
   }
 
   test("a case class that contains itself through an array fails the same way") {
-    // Core built these as towers of up to 47 million nodes from at most 11 instances, with a null cell.
+    // An earlier core built these as towers of up to 47 million nodes from at most 11 instances, with a null cell.
     assertEquals(survey(seed => rdg[Grid](using Rdg.seeded(seed)))(_.cells.toList.filter(_ != null)), 300)
     assertEquals(survey(seed => rdg[Shelf](using Rdg.seeded(seed)))(_.rows.toList.flatten.filter(_ != null)), 300)
     val grid = messages(intercept[Exception](rdg[Grid](using Rdg.seeded(1L))))

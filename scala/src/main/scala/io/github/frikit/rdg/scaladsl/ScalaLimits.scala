@@ -132,8 +132,8 @@ private[scaladsl] object ScalaLimits {
       "field override, or use a collection of Options."
 
   private val recursionLimit = "Recursive case classes, directly or through an Option, a collection or an array, " +
-    "are not supported in this version: core would break the cycle with an instance it has already built or with " +
-    "null, which gives values that share instances without end."
+    "are not supported in this version: core would cut the cycle where the class comes round again, with null or " +
+    "an empty collection, so the value would stop one level down."
 
   def recursive(owner: Class[?], name: String, declared: Type, cycle: List[Class[?]], path: String): String =
     s"Cannot generate ${parameter(owner, name)} (at $path.$name): its type ${declared.getTypeName} contains " +
