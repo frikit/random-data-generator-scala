@@ -51,13 +51,14 @@ import scala.jdk.CollectionConverters.*
  *
  * The holder fields of `lazy val`s and the private fields that no setter writes, in the class and its superclasses,
  * are named to the context, so core does not fill them after construction: a `private var` keeps what the class
- * gave it, and a `var` that other code can set is still filled while it holds `0`, `false` or `null`. Two fields of one name
- * that would need different answers fail, since core knows a field by its name. A parameter whose type contains a case class that is being built, directly, in an `Option`, a collection
- * or an array, fails before core is asked: core would cut such a cycle where the class comes round again, with null
- * or an empty collection, so the value would stop one level down. A cycle through a class that core builds itself,
- * such as a Java bean, core cuts the same way; a null that it gives a parameter fails as a null parameter. A null that core generates or that an override
- * gives for a parameter that is not an `Option`, or for an element of a mapped collection, fails; for an `Option`
- * it is `None`. A default, and what the value of a field override holds, are the caller's and are not checked. The
+ * gave it, and a `var` that other code can set is still filled while it holds `0`, `false` or `null`. Two fields of
+ * one name that would need different answers fail, since core knows a field by its name. A parameter whose type
+ * contains a case class that is being built, directly, in an `Option`, a collection or an array, fails before core
+ * is asked: core would cut such a cycle where the class comes round again, with null or an empty collection, so the
+ * value would stop one level down. A cycle through a class that core builds itself, such as a Java bean, core cuts
+ * the same way; a null that it gives a parameter fails as a null parameter. A null that core generates or that an
+ * override gives for a parameter that is not an `Option`, or for an element of a mapped collection, fails; for an
+ * `Option` it is `None`. A default, and what the value of a field override holds, are the caller's and are not checked. The
  * shapes of [[ScalaLimits]] fail with a message that names the limit.
  */
 private[scaladsl] final class ScalaCaseClassAdapter extends ObjectConstructionAdapter {

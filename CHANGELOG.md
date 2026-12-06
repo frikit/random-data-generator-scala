@@ -25,9 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   call, with one parameter of the field's type, and an interface may give it. Two fields of one name, in the
   case class and a superclass, that are not both the class's own state or both properties fail with a message that
   names both classes, since core tells fields apart by name only. A generated null fails unless it is
-  for an `Option`, as a parameter or inside a collection, where it is `None`, also the null that
-  `objectNullProbability` gives a parameter with a semantic name, such as `email`; a default and the content of a
-  field override's value are passed as they are. An override for the Java collection that a parameter is generated as
+  for an `Option`, as a parameter or inside a collection, where it is `None`. The null that
+  `objectNullProbability` gives a parameter with a semantic name, such as `email`, fails like any other. A default
+  and the content of a field override's value are passed as they are. An override for the Java collection that a parameter is generated as
   comes before a type override for its elements, and its elements become the declared Scala type. A generated
   `Set` and a generated `Map` are an insertion-ordered set and map of this module, so they iterate in the order
   the seed gave their entries, the same in every JVM run, find an entry by its hash code, are serializable when

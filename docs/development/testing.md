@@ -40,8 +40,8 @@ Every test runs against core at `coreRevision` (`rdg.properties`). After you mov
 each failure against core's changelog:
 
 - `RdgSessionTest` compares the API with core; both sides move together, so it should still pass.
-- `SeededOutputPinTest` pins literal values; it fails when core changes values. Follow core's changelog, and get the
-  change approved before updating the pins.
+- `SeededOutputPinTest` pins literal values, and `CollectionConversionTest` the enum order that seed 5 gives; they
+  fail when core changes values. Follow core's changelog, and get the change approved before updating the pins.
 - `AdapterLimitsTest` checks core's message for a sealed trait ("Unsupported type at …", "No generator is
   registered"); it fails when core rewords it. The messages for a root that core cannot construct depend on the
   context of core's failure naming the root as its `ownerType`, with a category other than `CUSTOM_GENERATOR`; the
