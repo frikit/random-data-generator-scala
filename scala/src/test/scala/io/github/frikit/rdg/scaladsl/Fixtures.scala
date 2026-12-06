@@ -85,6 +85,13 @@ final class KeeperBean {
   var keepers: java.util.List[Keeper] = null
 }
 
+/** A cycle through a bean that comes back to the bean's own type at a parameter of a case class. */
+final case class Lodger(name: String, lodge: Lodge)
+final class Lodge {
+  var tenant: Tenant = null
+}
+final case class Tenant(name: String, lodge: Lodge)
+
 final case class N7(v: String)
 final case class N6(n: N7)
 final case class N5(n: N6)
@@ -315,6 +322,9 @@ final case class Generic[T](value: T)
 final case class Nullable(label: String)
 final case class NullDefault(label: String = null, note: Option[String] = null)
 final case class Optionals(first: Option[String], second: Option[Address])
+
+/** Options whose content core generates without a member of its own that objectNullProbability could leave null. */
+final case class OptionalTexts(nickname: Option[String], email: Option[String])
 
 /** An Option as a parameter and inside a collection, one level below the root. */
 final case class OptionMix(direct: Option[Address], items: List[Option[Address]])

@@ -93,11 +93,16 @@ class RecursionTest extends munit.FunSuite {
     assert(grid.contains("(Grid -> Grid)"), grid)
   }
 
-  test("a case class that contains itself through a class that is not a case class fails with a null that names it") {
-    // Core cuts the cycle at the bean with null, so the null message names such a cycle as one of its causes.
-    val keeper = messages(intercept[Exception](rdg[Keeper](using Rdg.seeded(1L))))
-    assert(keeper.contains("parameter 'bean' of io.github.frikit.rdg.scaladsl.Keeper resolved to null"), keeper)
-    assert(keeper.contains("to cut a cycle through a class that is not a case class"), keeper)
+  test("a cycle through a class that is not a case class is cut by core, and a null it gives a parameter is named") {
+    // Core leaves a member whose type is being built null, and a collection of it empty, the root included.
+    val keepers = rdgList[Keeper](5)(using Rdg.seeded(1L))
+    assert(keepers.forall(keeper => keeper.bean != null && keeper.bean.keepers.isEmpty), keepers.toString)
+    val tenants = rdgList[Tenant](5)(using Rdg.seeded(1L))
+    assert(tenants.forall(tenant => tenant.lodge != null && tenant.lodge.tenant == null), tenants.toString)
+    // Where the cycle comes back to the bean's type at a parameter of a case class, the null message names the cause.
+    val lodger = messages(intercept[Exception](rdg[Lodger](using Rdg.seeded(1L))))
+    assert(lodger.contains("parameter 'lodge' of io.github.frikit.rdg.scaladsl.Tenant resolved to null"), lodger)
+    assert(lodger.contains("to cut a cycle through a class that is not a case class"), lodger)
   }
 
   test("a field override that generates a bean holding a case class that is being built is not refused") {

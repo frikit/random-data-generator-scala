@@ -107,7 +107,7 @@ Core has no Scala dependency. What object generation needs to know about Scala c
     null, which gave towers of a dozen shared instances.
   - **Nulls.** A null for a parameter that is not an `Option`, or for an element of a collection, fails, and the
     message names `objectMaxDepth` (core gives null past it for a case class nested that deep) and
-    `objectNullProbability`; a null `Optional`, and a null that an override gives for an `Option` parameter, is
+    `objectNullProbability` (which core applies to a parameter with a semantic name, such as `street`, too); a null `Optional`, and a null that an override gives for an `Option` parameter, is
     `None`. A kept default and the content of a field override's value are not checked: they are the caller's. A
     constructor that throws is reported with the class.
 - **`OrderedSet.scala`, `OrderedMap.scala`**: the `Set` and the `Map` that a generated one is, private to the
@@ -187,8 +187,9 @@ ScalaTest trait, and its `RdgTestSeeds.scala`, `private[munitsupport]`, is the S
   million nodes as a tree from about a dozen instances, and `rdg[Chain]` always gave an `Option` chain of two links,
   which is why the adapter refuses recursion (`RecursionTest`). It refuses a parameter whose type names a case class
   that is being built, at any depth of type arguments and array components. A cycle through a class that core builds
-  itself, such as a Java bean, it cannot see from the parameter's type: core cuts it with null, and the null message
-  names that cause. The case classes being built are kept per thread; `rdg`, `rdgList`, `sample`, `take` and
+  itself, such as a Java bean, it cannot see from the parameter's type: core cuts it where a type comes round again,
+  with null for a member and an empty collection, array or `Optional`, and where that null reaches a parameter of a
+  case class the null message names that cause. The case classes being built are kept per thread; `rdg`, `rdgList`, `sample`, `take` and
   `lazyList` each start with an empty list and restore the outer one (`rootGeneration`), and so does a case class
   that core builds as a root value (depth 0), so a field override that generates a value while another is being
   built is not refused for the outer value's classes. An override that calls core's `ObjectGenerator` directly for a

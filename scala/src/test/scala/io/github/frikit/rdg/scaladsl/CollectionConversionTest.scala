@@ -208,7 +208,7 @@ class CollectionConversionTest extends munit.FunSuite {
   test("seed 5 gives these enum constants in this order, in every JVM") {
     val config = GeneratorConfig.builder().seed(5L).collectionSize(7, 7).build()
     val rota = rdg[Rota](using Rdg(config))
-    assertEquals(rota.days.toList.map(_.toString), List("Sat", "Mon", "Tue", "Thu", "Wed", "Sun", "Fri"))
-    assertEquals(rota.shifts.keys.toList.map(_.toString), List("Tue", "Thu", "Mon", "Sat", "Fri", "Sun", "Wed"))
+    assertEquals(rota.days.toList.map(_.toString), List("Sun", "Sat", "Mon", "Thu", "Wed", "Fri", "Tue"))
+    assertEquals(rota.shifts.keys.toList.map(_.toString), List("Wed", "Mon", "Fri", "Thu", "Sun", "Tue", "Sat"))
   }
 }

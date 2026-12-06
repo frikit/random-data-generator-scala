@@ -74,8 +74,8 @@ class CaseClassAdapterTest extends munit.FunSuite {
     val empty = rdgList[Customer](5)(using session(3L, _.objectOptionalEmptyProbability(1.0)))
     assert(empty.forall(customer => customer.nickname.isEmpty && customer.address.isEmpty), empty.toString)
     // Core does not null an Optional member; a null that an override gives for it is None.
-    val nulls = rdgList[Optionals](5)(using session(3L, _.objectNullProbability(1.0)))
-    assert(nulls.forall(value => value.first != null && value.second != null), nulls.toString)
+    val nulls = rdgList[OptionalTexts](5)(using session(3L, _.objectNullProbability(1.0)))
+    assert(nulls.forall(value => value.nickname.nonEmpty && value.email.nonEmpty), nulls.toString)
     val nullOptional = session(3L, _.objectOverride(classOf[java.util.Optional[?]], constant(null)))
     assertEquals(rdg[Optionals](using nullOptional), Optionals(None, None))
   }
@@ -83,6 +83,17 @@ class CaseClassAdapterTest extends munit.FunSuite {
   test("a null for a parameter that is not an Option fails clearly") {
     val failure = intercept[Exception](rdg[Nullable](using session(3L, _.objectNullProbability(1.0))))
     assert(messages(failure).contains("parameter 'label' of io.github.frikit.rdg.scaladsl.Nullable resolved to null"))
+    // A parameter with a semantic name, such as street, takes the null probability as any other does, also inside an
+    // Option, whose content is a case class of its own.
+    for (
+      attempt <- List(
+        () => rdg[Address](using session(3L, _.objectNullProbability(1.0))),
+        () => rdg[Optionals](using session(3L, _.objectNullProbability(1.0)))
+      )
+    ) {
+      val message = messages(intercept[Exception](attempt()))
+      assert(message.contains("parameter 'street' of io.github.frikit.rdg.scaladsl.Address resolved to null"), message)
+    }
   }
 
   test("a case object is its one instance") {

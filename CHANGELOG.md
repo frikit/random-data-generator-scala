@@ -25,8 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   call, with one parameter of the field's type, and an interface may give it. Two fields of one name, in the
   case class and a superclass, that are not both the class's own state or both properties fail with a message that
   names both classes, since core tells fields apart by name only. A generated null fails unless it is
-  for an `Option`, as a parameter or inside a collection, where it is `None`; a default and the content of a field
-  override's value are passed as they are. An override for the Java collection that a parameter is generated as
+  for an `Option`, as a parameter or inside a collection, where it is `None`, also the null that
+  `objectNullProbability` gives a parameter with a semantic name, such as `email`; a default and the content of a
+  field override's value are passed as they are. An override for the Java collection that a parameter is generated as
   comes before a type override for its elements, and its elements become the declared Scala type. A generated
   `Set` and a generated `Map` are an insertion-ordered set and map of this module, so they iterate in the order
   the seed gave their entries, the same in every JVM run, find an entry by its hash code, are serializable when
@@ -52,7 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   name; a test whose `afterEach` fails after it passed is reported, also under a test transform of the suite itself,
   and one that an assumption skips is not. Like the ScalaTest module it has its own seed contract and calls only
   the public `Rdg`.
-- The modules build against random-data-generator-core at commit `0b86bdf1b4c6` (`1.0.0-dev.0b86bdf1b4c6`), whose
+- The modules build against random-data-generator-core at commit `d0d38f667db0` (`1.0.0-dev.d0d38f667db0`), whose
   changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
   kRandom, which random-data-generator continues, had no Scala module, so these modules have no predecessor.
 - The modules are compiled with Scala 3.3.9, the 3.3 LTS line, and depend on its `scala3-library_3`.

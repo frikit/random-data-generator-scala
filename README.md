@@ -161,8 +161,10 @@ These shapes fail with a message that names the limit and the way out, unless th
   (`Chain(next: Option[Chain])`), a collection (`Tree(children: List[Tree])`) or an array (`Grid(cells: Array[Grid])`),
   or through another case class (`Department` and `Employee` that hold each other), fails with a message that names
   the class, the parameter and the cycle. A cycle through a class that is not a case class (a Java bean whose list
-  holds the case class) core cuts itself, with null: as the root value (`rdg[Keeper]`) the case class fails with the
-  null message, which names such a cycle; below the root the bean's member holds nulls or earlier instances. Core
+  holds the case class) core cuts itself where a type comes round again: a member of the bean whose type is being
+  built is null, and a collection, array or `Optional` of it is empty, so `rdg[Keeper]`'s bean holds an empty list.
+  Where the cycle comes back to the bean's type at a parameter of a case class, that parameter gets the null and
+  fails with the null message, which names such a cycle. Core
   breaks the cycles that the adapter refuses with an instance it has already built or with null, not at
   `objectMaxDepth`: it gave `Tree`s of up to 54 million nodes as `toString`, `equals` and `hashCode` walk them, made of
   a dozen shared instances, and cut the chain of `rdg[Chain]` at two links for every seed. A default for the parameter
@@ -183,7 +185,10 @@ These shapes fail with a message that names the limit and the way out, unless th
   `java.time.Duration`, which core generates, or register a type override for `FiniteDuration`.
 - **No generated nulls.** A null for a parameter that is not an `Option`, or for an element of a mapped collection,
   fails, whether `objectNullProbability`, an override or `objectMaxDepth` gave it; for an `Option`, as a parameter or
-  inside a collection, it is `None`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels
+  inside a collection, it is `None`. `objectNullProbability` above 0 reaches every parameter that is not a
+  primitive or an `Option` and has no override or constraint that gives its value, one with a semantic name such as
+  `email` or `street` included, so a case class generated with it fails for some seeds; declare such a parameter as
+  an `Option`. Core gives null for a case class nested deeper than `objectMaxDepth` (5 levels
   by default); raise it for deeper case classes. Two values are yours and are passed as they are: a parameter's
   default, `= null` included, and what the value of a field override holds, such as a `List` with a null element.
 - **Not supported:** generic case classes (`Box[T]`), also where the type parameter is inside a Java collection or
