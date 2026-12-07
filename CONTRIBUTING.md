@@ -64,9 +64,11 @@ The published modules run on Java 17 or later and are read by Scala 3.3 compiler
 - **Coverage**: scoverage measures statements and branches of each published module; `build.sbt` sets a floor for
   both, from the first measurement, and `coverageReport` fails under it. The gate prints each module's coverage.
   Raise a floor when you add tests; never lower one. New code still needs behaviour tests.
-- **Public API compatibility**: a minor or patch release keeps the public API that [VERSIONING.md](VERSIONING.md)
-  defines. Once `apiBaselineVersion` names a release, `mimaReportBinaryIssues` compares each module with it. Until
-  the first release there is no baseline, and the check passes without comparing anything. MiMa does not see
+- **Public API compatibility**: a patch release keeps the public API that [VERSIONING.md](VERSIONING.md) defines, and
+  from 1.0.0 so does a minor release; before 1.0.0 a minor release, such as 0.2.0, may break it, like a major
+  release from 1.0.0, and the changelog lists each break. Once `apiBaselineVersion` names a release,
+  `mimaReportBinaryIssues` compares each module with it. Until the first release there is no baseline, and the check
+  passes without comparing anything. MiMa does not see
   `inline` members or Scala-level details such as default arguments, so tests and the examples protect them.
 - **Documentation**: the gate and CI check repository links, and the version, module and Scala facts in
   `rdg.properties` and `build.sbt` against the docs and the examples.

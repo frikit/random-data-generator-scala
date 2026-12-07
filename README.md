@@ -33,8 +33,8 @@ These modules are new: kRandom, which random-data-generator continues, had no Sc
 
 ## Current status
 
-- No version is released yet; the first release will be `1.0.0`. Until then the API and seeded output may change;
-  current repository development line: `1.0.0-SNAPSHOT`.
+- No version is released yet; the first release will be `0.1.0`. Until then the API and seeded output may change;
+  current repository development line: `0.1.0-SNAPSHOT`.
 - Every published module is compiled with Scala 3.3 (the LTS line) for Java 17 (`-release 17`) and runs on Java 17
   or later; building the repository needs JDK 21 or later.
 - Until random-data-generator-core is on Maven Central, the modules build against the core commit that
@@ -50,19 +50,19 @@ Module coordinates (group `io.github.frikit`) of the coming first release:
 
 | Artifact | Java module name |
 |:---|:---|
-| `io.github.frikit:random-data-generator-scala_3:1.0.0` | `io.github.frikit.rdg.scala` (automatic module) |
-| `io.github.frikit:random-data-generator-scalatest_3:1.0.0` | `io.github.frikit.rdg.scalatest` (automatic module) |
-| `io.github.frikit:random-data-generator-munit_3:1.0.0` | `io.github.frikit.rdg.munit` (automatic module) |
+| `io.github.frikit:random-data-generator-scala_3:0.1.0` | `io.github.frikit.rdg.scala` (automatic module) |
+| `io.github.frikit:random-data-generator-scalatest_3:0.1.0` | `io.github.frikit.rdg.scalatest` (automatic module) |
+| `io.github.frikit:random-data-generator-munit_3:0.1.0` | `io.github.frikit.rdg.munit` (automatic module) |
 
 ```scala
 libraryDependencies ++= Seq(
-  "io.github.frikit" %% "random-data-generator-scala" % "1.0.0" % Test,
-  "io.github.frikit" %% "random-data-generator-scalatest" % "1.0.0" % Test, // or:
-  "io.github.frikit" %% "random-data-generator-munit" % "1.0.0" % Test
+  "io.github.frikit" %% "random-data-generator-scala" % "0.1.0" % Test,
+  "io.github.frikit" %% "random-data-generator-scalatest" % "0.1.0" % Test, // or:
+  "io.github.frikit" %% "random-data-generator-munit" % "0.1.0" % Test
 )
 ```
 
-Each module brings `random-data-generator-core`; the 1.x line depends on core 1.x. The ScalaTest module brings
+Each module brings `random-data-generator-core`, at the version it is built with. The ScalaTest module brings
 `scalatest-core` 3.2.20 and the MUnit module `munit` 1.3.6, the versions they are built and tested with. No bill of
 materials covers these modules, so declare each module's version.
 
@@ -267,7 +267,9 @@ module's coverage floor, and the dependency checksums. See [CONTRIBUTING.md](CON
 
 ## Versioning
 
-These modules follow Semantic Versioning from their first release, on their own: only a major release removes or
+These modules version on their own, and the first release is 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may
+remove or change public API incompatibly and may change seeded output; the changelog lists each such change. A patch
+release, such as 0.1.1, only fixes bugs. From 1.0.0 they follow Semantic Versioning: only a major release removes or
 breaks public API, and minor and patch releases keep seeded output the same unless a fix restores a documented
 contract. [VERSIONING.md](VERSIONING.md) defines the public API and the platform requirements; check the
 [changelog](CHANGELOG.md) before upgrading.

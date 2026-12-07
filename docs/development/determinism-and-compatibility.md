@@ -11,10 +11,12 @@ changes break it by accident, and what to do when a change is meant to alter it.
 
 - **Seeded output.** With the same core, the same seed and configuration give `rdg[A]`, `rdgList` and `rdgGenerator`
   the same values in the same order. The first `rdg[A]` of a session is the first value of core's
-  `new ObjectGenerator(classOf[A], config)`, so the Scala API and the Java API agree. A minor or patch release keeps
-  that, so a seeded test changes values only when it moves to a core release that changes them.
+  `new ObjectGenerator(classOf[A], config)`, so the Scala API and the Java API agree. A patch release keeps that,
+  and from 1.0.0 so does a minor release, so a seeded test changes values only when it moves to a core release that
+  changes them. Before 1.0.0 a minor release, such as 0.2.0, may change them, and the changelog lists each change.
 - **Replay.** A test's printed seed, given back as the replay setting (`rdg.scalatest.seed` or `rdg.munit.seed`),
-  gives that test the same session, and so the same values, with every later release of its major line.
+  gives that test the same session, and so the same values, with every later release of its major line (from 1.0.0;
+  before it, of its `0.N` line).
 - **Public API.** What [VERSIONING.md](../../VERSIONING.md#versioning-policy) lists: the public declarations of the
   three packages, `RdgSyntax$package` included, the replay settings and their variables, the first line of the
   failure report, and the automatic module names.
@@ -122,8 +124,9 @@ two tests of one name.
 
 - **A new option** that users turn on explicitly leaves everyone else's configuration alone. Pin that the default
   output is unchanged and test the new one.
-- **A change to existing output,** such as generating a default that is now kept, is a change for every user. After
-  1.0.0 only a major release makes it, and the changelog lists the values it affects.
+- **A change to existing output,** such as generating a default that is now kept, is a change for every user. From
+  1.0.0 only a major release makes it, and before 1.0.0 only a minor release, such as 0.2.0; the changelog lists the
+  values it affects.
 
 ## Public API
 
@@ -155,8 +158,12 @@ module. That is why each test module has its own `RdgTestSeeds`, and why the `sc
 
 1. In a minor release, deprecate it with `@deprecated("…", "<version>")` and Scaladoc that names the replacement, and
    list the deprecation in the changelog.
-2. Remove it only in a major release, and list the removal under `### Removed` in the changelog, with what users
-   move to.
+2. Remove it only in a major release, or before 1.0.0 in a minor release such as 0.2.0, and list the removal under
+   `### Removed` in the changelog, with what users move to.
+
+The build has no list of accepted MiMa problems yet. Once `apiBaselineVersion` names a release, MiMa fails on every
+break of that release's API, so a line that may break API (a major line from 1.0.0, a `0.N` line before it) needs
+a way to list its accepted breaks one by one before its first break lands.
 
 ## Changelog
 
