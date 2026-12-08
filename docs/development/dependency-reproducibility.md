@@ -27,7 +27,7 @@ defaults, Ivy local and Maven Central. They are consumer simulations and have no
 
 ## Moving the pinned core
 
-`coreRevision` is the full SHA of a commit on core's `main`, and `coreVersion` is `1.0.0-dev.` followed by its first
+`coreRevision` is the full SHA of a commit on core's `main`, and `coreVersion` is `0.1.0-dev.` followed by its first
 12 characters; the java and kotlin repositories pin the same core. `scripts/install_core.sh` builds that commit with
 core's own build and verification metadata, from the sibling checkout `../random-data-generator-core` (or
 `RDG_CORE_DIR`) when it has the commit and from GitHub otherwise, publishes it into `.rdg-local-repo/` with Gradle's
@@ -65,7 +65,7 @@ every jar of:
 
 Each jar is keyed by its path in the coursier cache (`https/repo1.maven.org/maven2/...`) or in sbt's boot directory
 (`sbt-boot/...`), so the list is the same on every machine and in CI, which starts each job with an empty cache. The
-development core is left out by its name and location (`random-data-generator-core-1.0.0-dev.<sha12>.jar` in
+development core is left out by its name and location (`random-data-generator-core-0.1.0-dev.<sha12>.jar` in
 `.rdg-local-repo/`); a released core is verified like any other jar. The script fails on a jar whose digest
 differs, a jar the list lacks, and an entry that is no longer resolved; a jar from anywhere else stops it too.
 

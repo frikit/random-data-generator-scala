@@ -29,9 +29,9 @@ object RdgBuild {
     val version = facts.getOrElse("coreVersion", "")
     val revision = facts.getOrElse("coreRevision", "")
     if (!version.contains("-dev.")) None
-    else if (version != s"1.0.0-dev.${revision.take(12)}")
+    else if (version != s"0.1.0-dev.${revision.take(12)}")
       Some(
-        s"coreVersion $version must be 1.0.0-dev.<the first 12 characters of coreRevision $revision> (rdg.properties)."
+        s"coreVersion $version must be 0.1.0-dev.<the first 12 characters of coreRevision $revision> (rdg.properties)."
       )
     else {
       val directory = new File(localRepository(root), s"io/github/frikit/random-data-generator-core/$version")

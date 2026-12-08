@@ -89,7 +89,7 @@ tests with coverage and the dependency checksums; and the examples with sbt and 
 | Step | Usual cause | Fix |
 | --- | --- | --- |
 | JDK check | `JAVA_HOME` is not JDK 21+ | Point `JAVA_HOME` at a JDK 21 or later. |
-| Core install | `coreVersion` is not `1.0.0-dev.` plus the first 12 characters of `coreRevision`, the commit is not on core's `main`, or core's own build failed | Fix the two properties together; push the core commit to core's `main` first. |
+| Core install | `coreVersion` is not `0.1.0-dev.` plus the first 12 characters of `coreRevision`, the commit is not on core's `main`, or core's own build failed | Fix the two properties together; push the core commit to core's `main` first. |
 | sbt stops at load: `.rdg-local-repo has no random-data-generator-core` | The core jar is missing or was put there some other way | Run `./scripts/install_core.sh`; `RDG_CORE_REINSTALL=1` rebuilds it. |
 | Formatting or headers | Unformatted code, or a new file without the header | The gate already rewrote it; review and commit the result. |
 | Markdown links | A relative link to a file that does not exist | Fix the path. Anchors are not checked, so check them by eye. |

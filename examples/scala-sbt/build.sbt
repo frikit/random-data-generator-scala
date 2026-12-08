@@ -4,9 +4,9 @@ ThisBuild / scalaVersion := "3.3.9"
 ThisBuild / organization := "io.github.frikit.rdg.examples"
 
 // The versions under test: -Drdg.version / RDG_VERSION and -Drdg.core.version / RDG_CORE_VERSION.
-val rdgVersion = sys.props.getOrElse("rdg.version", sys.env.getOrElse("RDG_VERSION", "1.0.0-SNAPSHOT"))
+val rdgVersion = sys.props.getOrElse("rdg.version", sys.env.getOrElse("RDG_VERSION", "0.1.0-SNAPSHOT"))
 val rdgCoreVersion =
-  sys.props.getOrElse("rdg.core.version", sys.env.getOrElse("RDG_CORE_VERSION", "1.0.0-dev.8b5f659f4bf7"))
+  sys.props.getOrElse("rdg.core.version", sys.env.getOrElse("RDG_CORE_VERSION", "0.1.0-dev.8b5f659f4bf7"))
 
 // Core and the modules come from the repository's own Maven repository, everything else from Maven Central; neither
 // Maven local nor Ivy local takes part. -Drdg.local.repo / RDG_LOCAL_REPO names another directory.

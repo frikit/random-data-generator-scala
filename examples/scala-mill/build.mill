@@ -14,10 +14,10 @@ object app extends ScalaModule {
   // The versions under test: -Drdg.version / RDG_VERSION and -Drdg.core.version / RDG_CORE_VERSION. Inputs, so that
   // Mill reads them on every run instead of keeping the first run's value.
   def rdgVersion = Task.Input {
-    sys.props.get("rdg.version").orElse(Task.env.get("RDG_VERSION")).getOrElse("1.0.0-SNAPSHOT")
+    sys.props.get("rdg.version").orElse(Task.env.get("RDG_VERSION")).getOrElse("0.1.0-SNAPSHOT")
   }
   def rdgCoreVersion = Task.Input {
-    sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("1.0.0-dev.8b5f659f4bf7")
+    sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("0.1.0-dev.8b5f659f4bf7")
   }
 
   // Core and the modules come from the repository's own Maven repository, everything else from Maven Central;
