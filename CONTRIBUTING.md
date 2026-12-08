@@ -51,11 +51,12 @@ The published modules run on Java 17 or later and are read by Scala 3.3 compiler
    ```
 
    The full gate installs the pinned core, applies formatting and license headers, then verifies them, Markdown
-   links, documentation facts, compilation, the MiMa check, all tests with each module's coverage floor, and the
-   dependency checksums.
+   links, documentation facts, compilation, the MiMa check and its self-test, all tests with each module's coverage
+   floor, and the dependency checksums.
 
    While iterating, `./scripts/pre_commit_check.sh --fast` runs the same steps without the `clean` before
-   compiling and without the dependency checksums. Run the full gate before pushing.
+   compiling, without the self-test of the MiMa check and without the dependency checksums. Run the full gate before
+   pushing.
 
 5. **Open a pull request** against `main`.
 
@@ -67,8 +68,12 @@ The published modules run on Java 17 or later and are read by Scala 3.3 compiler
 - **Public API compatibility**: a patch release keeps the public API that [VERSIONING.md](VERSIONING.md) defines, and
   from 1.0.0 so does a minor release; before 1.0.0 a minor release, such as 0.2.0, may break it, like a major
   release from 1.0.0, and the changelog lists each break. Once `apiBaselineVersion` names a release,
-  `mimaReportBinaryIssues` compares each module with it. Until the first release there is no baseline, and the check
-  passes without comparing anything. MiMa does not see
+  `mimaReportBinaryIssues` compares each module with it. On a major or `0.N` development line, each break that the
+  release plan names is listed, exactly as the check prints it, in `<module>/api/accepted-breaks-N.0.txt` or
+  `<module>/api/accepted-breaks-0.N.txt` in the same pull request, and review approves each entry; see
+  [Accepted breaks](docs/release-runbook.md#accepted-breaks). Until the first release there is no baseline, and the
+  check passes without comparing anything; `scripts/verify_api_compatibility_check.sh`, part of the full gate, shows
+  that it works against a baseline that it publishes in a temporary copy. MiMa does not see
   `inline` members or Scala-level details such as default arguments, so tests and the examples protect them.
 - **Documentation**: the gate and CI check repository links, and the version, module and Scala facts in
   `rdg.properties` and `build.sbt` against the docs and the examples.

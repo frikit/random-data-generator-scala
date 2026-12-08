@@ -129,7 +129,8 @@ MILL_VERSION="$(sed -n 's/^\/\/| mill-version: //p' "${REPO_ROOT}/examples/scala
 grep -Fq "MILL_VERSION: '${MILL_VERSION}'" "${REPO_ROOT}/.github/workflows/continuous-integration-workflow.yml" \
     || fail "CI does not install Mill ${MILL_VERSION}, the version of examples/scala-mill"
 
-for script in install_core.sh pre_commit_check.sh verify_dependency_checksums.sh verify_examples_local.sh; do
+for script in install_core.sh pre_commit_check.sh verify_api_compatibility_check.sh verify_dependency_checksums.sh \
+    verify_examples_local.sh; do
     [[ -x "${REPO_ROOT}/scripts/${script}" ]] || fail "scripts/${script} is not executable"
 done
 grep -Fq 'not written yet' "${REPO_ROOT}/docs/release-runbook.md" || fail "release runbook does not say that the release workflow is not written yet"

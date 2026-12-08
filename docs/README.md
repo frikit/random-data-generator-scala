@@ -11,7 +11,8 @@ The family documentation site in random-data-generator-core has no Scala guide y
 
 ## Release
 
-- [Release runbook](release-runbook.md) — what a release will need; the release workflow is not written yet
+- [Release runbook](release-runbook.md) — what a release will need, the public API check and its accepted breaks; the
+  release workflow is not written yet
 
 ## Develop
 

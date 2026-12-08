@@ -1,9 +1,10 @@
 #!/bin/bash
 # Run the local quality gate: the pinned core, formatting and license headers, documentation checks, compilation,
-# public API compatibility, tests with the coverage floor of each module, and the dependency checksums.
+# public API compatibility and its self-test, tests with the coverage floor of each module, and the dependency
+# checksums.
 # Usage: ./scripts/pre_commit_check.sh [--fast]
-#   --fast  Iteration mode: keep earlier compilation (no clean before the coverage run) and skip the dependency
-#           checksum verification. Run the full gate before pushing.
+#   --fast  Iteration mode: keep earlier compilation (no clean before the coverage run) and skip the self-test of the
+#           public API check and the dependency checksum verification. Run the full gate before pushing.
 # Exit code: 0 = all passed, non-zero = something failed.
 
 set -euo pipefail
@@ -15,7 +16,7 @@ for arg in "$@"; do
     case "${arg}" in
         --fast) FAST=true ;;
         -h|--help)
-            sed -n '2,7p' "${BASH_SOURCE[0]}"
+            sed -n '2,8p' "${BASH_SOURCE[0]}"
             exit 0
             ;;
         *)
@@ -47,7 +48,7 @@ fact() { awk -F= -v key="$1" '$1 == key { print substr($0, index($0, "=") + 1) }
 # ── Steps ─────────────────────────────────────────────────────────────────────
 
 if [ "${FAST}" = true ]; then
-    echo "Fast mode: keeping earlier compilation; skipping the dependency checksums."
+    echo "Fast mode: keeping earlier compilation; skipping the self-test of the public API check and the dependency checksums."
 fi
 
 step "Verify Java runtime"
@@ -106,13 +107,28 @@ if [ "${FAST}" = false ]; then
 fi
 if sbt_batch "${COMPILE_TASKS[@]}"; then
     if [[ -z "${API_BASELINE_VERSION}" ]]; then
-        ok "Compilation OK; no release yet, so MiMa has no baseline and checks nothing (apiBaselineVersion is empty)"
+        ok "Compilation OK; no release yet, so MiMa has no baseline and compares nothing (apiBaselineVersion is empty)"
     else
-        ok "Compilation OK; the public API keeps every ${API_BASELINE_VERSION} member binary compatible"
+        ok "Compilation OK; the public API keeps every ${API_BASELINE_VERSION} member binary compatible, except the breaks that the line's accepted-breaks files list"
     fi
 else
-    fail "Compilation or the MiMa check failed — see the problems listed above"
+    fail "Compilation or the MiMa check failed — see the problems listed above and docs/release-runbook.md, Accepted breaks"
     exit 1
+fi
+
+# The check above compares nothing before the first release, and afterwards never meets a break. This runs it in a
+# copy of the repository against a baseline published there: once unchanged, once without a class and a method of
+# that baseline, and then with the accepted-breaks files of 0.N, major, patch and minor development lines.
+if [ "${FAST}" = true ]; then
+    skip "self-test of the public API check"
+else
+    step "Verify that the public API check resolves a published baseline and reports a break"
+    if bash "${REPO_ROOT}/scripts/verify_api_compatibility_check.sh"; then
+        ok "The public API check accepts an unchanged API, reports a removed class and method, and accepts only the listed breaks of a 0.N or major line"
+    else
+        fail "The public API check does not work against a published baseline — see the output above"
+        exit 1
+    fi
 fi
 
 step "Run tests with coverage and enforce each module's floor (coverage test coverageReport)"

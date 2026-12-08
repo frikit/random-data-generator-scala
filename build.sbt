@@ -82,6 +82,35 @@ lazy val moduleSettings = bridgeSettings ++ Seq(
     else Set(organization.value %% moduleName.value % apiBaselineVersion)
   },
   mimaFailOnNoPrevious := apiBaselineVersion.nonEmpty,
+  // MiMa's report, compared with the accepted-breaks file of the development line (project/AcceptedBreaks.scala): it
+  // fails on a break that the file does not list, on a listed one that no longer occurs, and on a file that the line
+  // may not have. mimaFindBinaryIssues runs MiMa as mimaReportBinaryIssues would, and the same filters apply.
+  mimaReportBinaryIssues := {
+    val log = streams.value.log
+    val issues = mimaFindBinaryIssues.value
+    val found = AcceptedBreaks.reportedBreaks(
+      issues,
+      mimaBinaryIssueFilters.value,
+      mimaReportSignatureProblems.value,
+      mimaBackwardIssueFilters.value,
+      mimaForwardIssueFilters.value
+    )
+    val verdict = AcceptedBreaks.verdict(
+      (ThisBuild / baseDirectory).value,
+      baseDirectory.value / "api",
+      facts("developmentVersion"),
+      name.value,
+      issues.keys.map(_.revision).toSeq.distinct.sorted,
+      found
+    )
+    verdict.passed.foreach(line => log.info(line))
+    verdict.failure.foreach { lines =>
+      if (mimaFailOnProblem.value) {
+        lines.foreach(line => log.error(line))
+        throw new MessageOnlyException(s"${name.value}: the public API check failed; see the lines above.")
+      } else lines.foreach(line => log.warn(line))
+    }
+  },
   // Statement and branch floors per module (scoverage measures statements, its counterpart of lines), set from the
   // first measurement rounded down to two decimals. Raise them with tests; never lower them.
   coverageFailOnMinimum := true,

@@ -27,7 +27,8 @@ so `scalatest` is safe. No module has a `module-info`; `build.sbt` sets each jar
 - **Java 17.** `scalacOptions` has `-release 17` and `javacOptions` `--release 17`, read from `javaMinimumVersion`
   in `rdg.properties`, so a build on Java 21 or 25 cannot link a newer JDK API. `-Werror` turns warnings into errors.
 - **The license header** of `LICENSE_HEADER` (sbt-header), scalafmt (`.scalafmt.conf`), the scoverage floors, and
-  MiMa against `apiBaselineVersion` (no comparison while it is empty).
+  MiMa against `apiBaselineVersion` (no comparison while it is empty), whose `mimaReportBinaryIssues` compares the
+  breaks with the module's accepted-breaks file (`project/AcceptedBreaks.scala`).
 
 sbt takes dependencies from Maven Central and from `.rdg-local-repo/` only (`ThisBuild / externalResolvers`), and
 `project/RdgBuild.scala` refuses at load a core that `scripts/install_core.sh` did not build; see

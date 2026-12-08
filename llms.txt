@@ -21,4 +21,4 @@
 - [Determinism and compatibility](docs/development/determinism-and-compatibility.md): how seeds and the public API are kept stable
 - [Testing and the gate](docs/development/testing.md): the test sets, coverage floors, the gate's steps and what breaks them
 - [Dependency reproducibility](docs/development/dependency-reproducibility.md): the jar checksum list, the pinned core and Dependabot updates
-- [Release runbook](docs/release-runbook.md): the state of the release process, which is not written yet
+- [Release runbook](docs/release-runbook.md): the state of the release process, which is not written yet, and the public API check with its accepted breaks

@@ -26,8 +26,9 @@ those two promises.
    JDK 21 or later. It rewrites formatting and license headers before it checks, so commit what it leaves.
 4. **Never weaken a gate to pass it.** Never lower a coverage floor (`coverageMinimumStmtTotal` and
    `coverageMinimumBranchTotal` in `build.sbt`) or a test's pinned values to make a build pass, never exclude code
-   from coverage, never filter a MiMa problem away, and never record a checksum in `dependency-checksums.txt` that you
-   have not reviewed.
+   from coverage, never filter a MiMa problem away (an intended break of a major or `0.N` line goes into the module's
+   accepted-breaks file, as the [release runbook](docs/release-runbook.md#accepted-breaks) describes, and nowhere
+   else), and never record a checksum in `dependency-checksums.txt` that you have not reviewed.
 5. **Never use jqwik.** Tests use MUnit (the `scala` and `munit` modules) and ScalaTest (the `scalatest` module).
 6. **Keep the modules on Scala 3.3 LTS and Java 17.** Every module compiles with Scala 3.3 (`scalaVersion` in
    `build.sbt`) and `-release 17`, and its Java sources with `--release 17`, so the compiler rejects Java 18+ API.
@@ -55,7 +56,7 @@ those two promises.
 | Change what the API, the adapter or a test integration generates, or any public declaration | [Determinism and compatibility](docs/development/determinism-and-compatibility.md) |
 | Write or fix tests, or understand why the gate failed | [Testing and the gate](docs/development/testing.md) |
 | Update a dependency, a plugin, or the pinned core | [Dependency reproducibility](docs/development/dependency-reproducibility.md) |
-| Prepare a release | [Release runbook](docs/release-runbook.md) (not written yet) |
+| Prepare a release, or list an intended API break | [Release runbook](docs/release-runbook.md) (the release workflow is not written yet; the public API check and its accepted breaks are) |
 | Know what users are promised | [VERSIONING.md](VERSIONING.md) |
 | See how users use the modules | The [Scala page](https://frikit.github.io/random-data-generator-core/scala/) of the documentation site |
 | Find any other document | [llms.txt](llms.txt), the index of every document in the repository |
@@ -72,8 +73,8 @@ those two promises.
 - **Inside and outside the repository:** core and the published modules go to `.rdg-local-repo/` in this checkout,
   not to `~/.m2`; sbt and coursier keep their caches in your home directory. Never run two copies of
   `scripts/verify_examples_local.sh` at once: they publish over each other.
-- **How long:** the full gate takes a few minutes (CI's test jobs take about 3); `scripts/verify_examples_local.sh`
-  about four more.
+- **How long:** the full gate takes a few minutes, about one of them the self-test of the MiMa check (CI's test jobs
+  take about 3); `scripts/verify_examples_local.sh` about four more.
 
 ## Repository layout
 
@@ -82,7 +83,8 @@ those two promises.
 | `scala/` | `random-data-generator-scala_3`: `Rdg`, `rdg[A]`, `rdgList`, `rdgGenerator`, the `Generator` syntax, and `ScalaCaseClassAdapter` |
 | `scalatest/` | `random-data-generator-scalatest_3`: `RdgSuite` for synchronous ScalaTest suites |
 | `munit/` | `random-data-generator-munit_3`: `RdgSuite` for MUnit's `FunSuite` |
-| `project/`, `build.sbt` | sbt 1.13 build: plugins, the core guard (`project/RdgBuild.scala`) |
+| `project/`, `build.sbt` | sbt 1.13 build: plugins, the core guard (`project/RdgBuild.scala`), the accepted breaks of the MiMa check (`project/AcceptedBreaks.scala`) |
+| `<module>/api/` | The module's accepted-breaks file, only while the development line is a major or `0.N` line that lists a break |
 | `rdg.properties` | Versions, the published module list, the pinned core and documented facts the checks read |
 | `dependency-checksums.txt` | SHA-256 of every jar the build resolves |
 | `scripts/` | The gate and every check it runs, the core installer, and the example runner |
@@ -105,6 +107,7 @@ sbt 'scala/testOnly *CaseClassAdapterTest'  # iterate on one test class
 sbt scalafmtAll scalafmtSbt headerCreateAll # format and add license headers
 ./scripts/pre_commit_check.sh --fast        # quicker loop: no clean, no dependency checksums
 ./scripts/pre_commit_check.sh               # the full gate; required before every commit
+./scripts/verify_api_compatibility_check.sh # the MiMa check against a baseline it publishes in a temporary copy
 ./scripts/verify_dependency_checksums.sh --write   # record the jars after a reviewed dependency update
 ```
 
@@ -131,7 +134,8 @@ public API, the seed contract, packaging or dependencies, and never run two copi
 - [ ] New behaviour has tests through public API; each module still meets its coverage floor.
 - [ ] Seeded output is unchanged (`SeededOutputPinTest`), or the change is approved and listed in the changelog with
       the values it affects.
-- [ ] Public API is unchanged, or every change is an approved addition. A change to an `inline` member, such as
+- [ ] Public API is unchanged, or every change is an approved addition (and, on a major or `0.N` development line,
+      every approved break is listed in the module's accepted-breaks file). A change to an `inline` member, such as
       `RdgSuite.rdgGivenSession`, is reviewed by hand, because MiMa cannot see it.
 - [ ] `CHANGELOG.md`, Scaladoc and the affected docs are updated.
 - [ ] No new dependency, unless the owner approved it and its checksums are recorded.

@@ -74,6 +74,12 @@ jobs:
         if: matrix.java == '21'
         run: sbt -batch scalafmtCheckAll scalafmtSbtCheck headerCheckAll Test/compile mimaReportBinaryIssues
 
+      # The check above compares nothing before the first release; this runs it against a baseline that it publishes
+      # in a temporary copy of the repository, with the accepted-breaks files of each kind of development line.
+      - name: Verify that the public API check reports a break and accepts only the listed ones
+        if: matrix.java == '21'
+        run: ./scripts/verify_api_compatibility_check.sh
+
       - name: Run the tests on Java ${{ matrix.java }} with coverage and the coverage floors
         env:
           TEST_JAVA_HOME: ${{ steps.test-java.outputs.path || steps.build-java.outputs.path }}

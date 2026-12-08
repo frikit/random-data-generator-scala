@@ -261,7 +261,7 @@ Ensure `java -version` reports Java 21+ before running the local checks.
 
 `install_core.sh` builds core from the sibling checkout `../random-data-generator-core` when it has the commit, and
 from GitHub otherwise; it never changes that checkout and never writes to `~/.m2`. `pre_commit_check.sh` runs
-formatting and license headers, link and documentation-fact checks, compilation, the MiMa check, tests with each
+formatting and license headers, link and documentation-fact checks, compilation, the MiMa check and its self-test, tests with each
 module's coverage floor, and the dependency checksums. See [CONTRIBUTING.md](CONTRIBUTING.md) and
 [AGENTS.md](AGENTS.md).
 
