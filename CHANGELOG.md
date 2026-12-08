@@ -73,5 +73,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The first release is 0.1.0, not 1.0.0: [VERSIONING.md](VERSIONING.md) describes what a 0.x release promises. The
   development line is `0.1.0-SNAPSHOT`, and the pinned core is built as `0.1.0-dev.8b5f659f4bf7`, from the same
   commit, instead of `1.0.0-dev.8b5f659f4bf7`.
+- The public API check (`mimaReportBinaryIssues`) accepts the breaks that a major `N.0.0-SNAPSHOT` development line
+  lists in `<module>/api/accepted-breaks-N.0.txt`, and before 1.0.0 those that a `0.N.0-SNAPSHOT` line lists in
+  `<module>/api/accepted-breaks-0.N.txt`, one per line as the check prints it, so a 0.2.0 or a 2.0.0 release can make
+  only the breaks of its plan. It fails on a break that the file does not list, on a listed break that no longer
+  occurs, and on any accepted-breaks file of another line or of a patch line, a minor line from 1.0.0 or 0.0.0.
+  `scripts/verify_api_compatibility_check.sh`, which the full gate runs, checks each of these cases against a baseline
+  that it publishes in a temporary copy of the repository.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-scala/commits/main

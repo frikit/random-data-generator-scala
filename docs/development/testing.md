@@ -72,16 +72,22 @@ each failure against core's changelog:
    holds it;
 3. **rewrites** formatting and license headers (`scalafmtAll`, `scalafmtSbt`, `headerCreateAll`), then checks them;
 4. checks Markdown links (`verify_markdown_links.sh`) and documentation facts (`verify_documentation_facts.sh`);
-5. cleans, compiles main and test code, and runs MiMa (`mimaReportBinaryIssues`);
-6. runs every test with coverage and `coverageReport`, which fails a module under its floor, and prints the coverage
+5. cleans, compiles main and test code, and runs MiMa (`mimaReportBinaryIssues`), which subtracts the breaks that the
+   accepted-breaks file of the development line lists;
+6. runs the self-test of that check (`verify_api_compatibility_check.sh`): in a temporary copy of the repository,
+   against a baseline that it publishes there, an unchanged API passes, a removed class and method fail, and the
+   accepted-breaks files of `0.N`, major, patch and minor lines pass or fail as the
+   [release runbook](../release-runbook.md#accepted-breaks) says;
+7. runs every test with coverage and `coverageReport`, which fails a module under its floor, and prints the coverage
    table;
-7. verifies the dependency checksums (`verify_dependency_checksums.sh`).
+8. verifies the dependency checksums (`verify_dependency_checksums.sh`).
 
-`--fast` skips the `clean` and the checksums. Use it while iterating; run the full gate before every commit. The gate
-does not run the examples; `scripts/verify_examples_local.sh` does.
+`--fast` skips the `clean`, the self-test of the MiMa check and the checksums. Use it while iterating; run the full
+gate before every commit. The gate does not run the examples; `scripts/verify_examples_local.sh` does.
 
 CI (`.github/workflows/continuous-integration-workflow.yml`) runs the same checks split into jobs, each with an empty
-coursier cache: on Java 21 the documentation, formatting, compilation and MiMa checks; on Java 17, 21 and 25 the
+coursier cache: on Java 21 the documentation, formatting, compilation and MiMa checks and the self-test of the MiMa
+check; on Java 17, 21 and 25 the
 tests with coverage and the dependency checksums; and the examples with sbt and a checksum-verified Mill.
 
 ## When the gate fails
@@ -95,7 +101,8 @@ tests with coverage and the dependency checksums; and the examples with sbt and 
 | Markdown links | A relative link to a file that does not exist | Fix the path. Anchors are not checked, so check them by eye. |
 | Documentation facts | A fact in `rdg.properties` or `build.sbt` no longer matches the docs or the examples, or a guide names a path or test class that does not exist | Update the fact and every file the message names together. |
 | Compilation | Java 18+ API, Scala newer than 3.3, a warning (`-Werror`), or a core API that changed with the pin | Use Java 17 API and Scala 3.3; follow core's changelog. |
-| MiMa | A removed or changed public member, once a baseline exists | Restore it, or follow [removing or changing API](determinism-and-compatibility.md#removing-or-changing-api). |
+| MiMa | A removed or changed public member, once a baseline exists; an accepted-breaks entry that no break matches; an accepted-breaks file that the development line may not have | Restore it, or follow [removing or changing API](determinism-and-compatibility.md#removing-or-changing-api); delete the entry or the file that the message names. |
+| MiMa self-test | The check no longer accepts or rejects what the [release runbook](../release-runbook.md#accepted-breaks) says, or the baseline did not publish | Read the case that the script names and the sbt output it prints; fix `project/AcceptedBreaks.scala` or the `mimaReportBinaryIssues` setting in `build.sbt`. |
 | Tests | A behaviour change, or a value that moved | A moved value is a finding: see [determinism](determinism-and-compatibility.md). |
 | Coverage | A module under its statement or branch floor | Test the new code through behaviour; remove code that no input can reach. |
 | Dependency checksums | A new, changed or no longer resolved jar | See [dependency reproducibility](dependency-reproducibility.md#updating-the-checksums). |

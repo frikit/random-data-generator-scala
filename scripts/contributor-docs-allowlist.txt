@@ -5,6 +5,13 @@ name sbt-boot/
 # The GitHub action that installs the sbt runner in CI.
 name sbt/setup-sbt
 
+# The accepted-breaks files that the release runbook names as examples; scripts/verify_api_compatibility_check.sh
+# writes them in its temporary copy only.
+name scala/api/accepted-breaks-0.2.txt
+name scala/api/accepted-breaks-2.0.txt
+# MiMa's default directory of filter files, which the build must not have.
+name src/main/mima-filters
+
 # Templates and the file that only imports AGENTS.md.
 unlisted .github/*
 unlisted CLAUDE.md

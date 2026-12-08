@@ -131,9 +131,11 @@ two tests of one name.
 ## Public API
 
 `sbt mimaReportBinaryIssues` (part of the gate) compares each module's classes with the release that
-`apiBaselineVersion` in `rdg.properties` names. Until the first release that property is empty, `mimaPreviousArtifacts`
-is empty and `mimaFailOnNoPrevious` is off, so the check passes without comparing anything. MiMa does not see
-everything:
+`apiBaselineVersion` in `rdg.properties` names, and subtracts the breaks that the module's accepted-breaks file of the
+development line lists (see [removing or changing API](#removing-or-changing-api)). Until the first release that
+property is empty, `mimaPreviousArtifacts` is empty and `mimaFailOnNoPrevious` is off, so the check compares nothing;
+`scripts/verify_api_compatibility_check.sh`, which the full gate runs, then shows that it works, against a baseline
+that it publishes in a temporary copy of the repository. MiMa does not see everything:
 
 - **`inline` members:** `RdgSuite.rdgGivenSession` in both test modules is inlined into the caller and leaves no
   method that MiMa checks. Review a change to it by hand; the tests that call `rdg[A]` in a suite protect it.
@@ -158,12 +160,16 @@ module. That is why each test module has its own `RdgTestSeeds`, and why the `sc
 
 1. In a minor release, deprecate it with `@deprecated("…", "<version>")` and Scaladoc that names the replacement, and
    list the deprecation in the changelog.
-2. Remove it only in a major release, or before 1.0.0 in a minor release such as 0.2.0, and list the removal under
-   `### Removed` in the changelog, with what users move to.
+2. Remove it only in a major release, or before 1.0.0 in a minor release such as 0.2.0. While `developmentVersion`
+   is a major `N.0.0-SNAPSHOT`, every break that the release plan names goes into
+   `<module>/api/accepted-breaks-N.0.txt`, and while it is a `0.N.0-SNAPSHOT`, into
+   `<module>/api/accepted-breaks-0.N.txt`, exactly as the check prints it, in the same pull request. An unlisted break
+   fails, and so does a listed break that no longer occurs. The
+   [release runbook](../release-runbook.md#accepted-breaks) describes the files.
+3. List the removal under `### Removed` in the changelog, with what users move to.
 
-The build has no list of accepted MiMa problems yet. Once `apiBaselineVersion` names a release, MiMa fails on every
-break of that release's API, so a line that may break API (a major line from 1.0.0, a `0.N` line before it) needs
-a way to list its accepted breaks one by one before its first break lands.
+Never filter a MiMa problem away (`mimaBinaryIssueFilters`, `src/main/mima-filters`): the accepted-breaks file is the
+only way to accept a break, and it holds only for the line that may make it.
 
 ## Changelog
 
