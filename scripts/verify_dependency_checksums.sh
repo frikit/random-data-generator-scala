@@ -5,6 +5,7 @@
 # It asks sbt for the jars of
 #   - every project's update, all configurations (compile, test, the Scala compiler and scaladoc tools, and the
 #     scalafmt-core that sbt-scalafmt loads), with coverage on, and the Scala compiler and its sbt bridge;
+#   - the released jars of apiBaselineVersion that the public API check (MiMa) compares the modules with;
 #   - the meta-build (reload plugins): the plugins, their dependencies, and sbt's own jars.
 # Each jar is keyed by its path in the coursier cache (https/repo1.maven.org/maven2/...), or in sbt's boot directory
 # (sbt-boot/...), so the list is the same on every machine. The development core of .rdg-local-repo is built on each
