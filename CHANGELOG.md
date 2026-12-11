@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 
 - `io.github.frikit:random-data-generator-scala_3`, a new module: the session type `Rdg` (`Rdg(config)`,
@@ -87,4 +89,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   core among other facts, and every CI job. `sbt -Drdg.releaseVersion=<version>` is the release build that it runs;
   every other build keeps `developmentVersion` and publishes into `.rdg-local-repo/` as before.
 
-[Unreleased]: https://github.com/frikit/random-data-generator-scala/commits/main
+[Unreleased]: https://github.com/frikit/random-data-generator-scala/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/frikit/random-data-generator-scala/releases/tag/v0.1.0
