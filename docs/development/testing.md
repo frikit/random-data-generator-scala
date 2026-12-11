@@ -68,8 +68,8 @@ each failure against core's changelog:
 `./scripts/pre_commit_check.sh` needs `JAVA_HOME` set to a JDK 21 or later. In order, it:
 
 1. checks the JDK (`scripts/require_java21.sh`);
-2. installs core at `coreRevision` (`scripts/install_core.sh`), which does nothing when `.rdg-local-repo/` already
-   holds it;
+2. runs `scripts/install_core.sh`, which does nothing for a core release, and for a development build of core
+   installs `coreRevision` into `.rdg-local-repo/` unless it already holds it;
 3. **rewrites** formatting and license headers (`scalafmtAll`, `scalafmtSbt`, `headerCreateAll`), then checks them;
 4. checks Markdown links (`verify_markdown_links.sh`) and documentation facts (`verify_documentation_facts.sh`);
 5. cleans, compiles main and test code, and runs MiMa (`mimaReportBinaryIssues`), which subtracts the breaks that the

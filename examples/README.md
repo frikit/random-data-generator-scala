@@ -6,9 +6,9 @@ This folder contains test-based consumer builds of the three modules that this r
 
 Default example version: `0.2.0-SNAPSHOT`
 
-Each example names two versions, since core and these modules version on their own, and reads both from the
-repository's own Maven repository `.rdg-local-repo/` and everything else from Maven Central; neither Maven local nor
-Ivy local takes part:
+Each example names two versions, since core and these modules version on their own. It reads these modules, and a
+development build of core, from the repository's own Maven repository `.rdg-local-repo/`, and everything else, a core
+release included, from Maven Central; neither Maven local nor Ivy local takes part:
 
 | Setting | Default | System property | Environment |
 | --- | --- | --- | --- |
@@ -21,7 +21,8 @@ reads them as task inputs, so they take effect with and without the Mill daemon.
 
 `./scripts/verify_examples_local.sh`:
 
-- verifies Java 21+ and installs core at `coreRevision` into `.rdg-local-repo/` (`scripts/install_core.sh`)
+- verifies Java 21+ and runs `scripts/install_core.sh`, which does nothing for a core release and installs a
+  development build of core into `.rdg-local-repo/`
 - publishes these modules into `.rdg-local-repo/` after `clean`, so no coverage instrumentation is published
 - runs the sbt example, then its failing demo suite once, and the sbt replay command that the failure printed
 - runs the Mill example when `mill` is on the path, then its demo suite and the printed Mill replay command

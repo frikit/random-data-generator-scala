@@ -66,13 +66,14 @@ those two promises.
 - **A JDK 21 or later** as `JAVA_HOME` (on macOS, `/usr/libexec/java_home -v 21`); the code targets Java 17.
 - **On `PATH`:** `git`, `python3` (the documentation checks) and the `sbt` runner; `mill` for the Mill example,
   which is skipped without it unless `RDG_REQUIRE_MILL=true`.
-- **Network:** Maven Central; GitHub when the core checkout lacks the pinned commit.
-- **Core:** `scripts/install_core.sh` builds core at `coreRevision` from the sibling checkout
-  `../random-data-generator-core` (or `RDG_CORE_DIR`) when it has that commit, else from GitHub, and never touches
-  the checkout. `RDG_CORE_REINSTALL=1` builds it again.
-- **Inside and outside the repository:** core and the published modules go to `.rdg-local-repo/` in this checkout,
-  not to `~/.m2`; sbt and coursier keep their caches in your home directory. Never run two copies of
-  `scripts/verify_examples_local.sh` at once: they publish over each other.
+- **Network:** Maven Central; GitHub when core is a development build whose commit the core checkout lacks.
+- **Core:** the build takes the core release that `coreVersion` names from Maven Central, and
+  `scripts/install_core.sh` does nothing. When `coreVersion` is a development build, the script builds core at
+  `coreRevision` from the sibling checkout `../random-data-generator-core` (or `RDG_CORE_DIR`) when it has that
+  commit, else from GitHub, and never touches the checkout. `RDG_CORE_REINSTALL=1` builds it again.
+- **Inside and outside the repository:** the published modules, and a development build of core, go to
+  `.rdg-local-repo/` in this checkout, not to `~/.m2`; sbt and coursier keep their caches in your home directory.
+  Never run two copies of `scripts/verify_examples_local.sh` at once: they publish over each other.
 - **How long:** the full gate takes a few minutes, about one of them the self-test of the MiMa check (CI's test jobs
   take about 3); `scripts/verify_examples_local.sh` about four more.
 
@@ -102,7 +103,7 @@ Files that a tool writes, never edited by hand: `dependency-checksums.txt`
 
 ```bash
 export JAVA_HOME=/path/to/jdk-21            # the build needs JDK 21+; the code targets Java 17
-./scripts/install_core.sh                   # core at coreRevision into .rdg-local-repo/; the build needs it
+./scripts/install_core.sh                   # a development core into .rdg-local-repo/; no-op for a release
 sbt 'scala/testOnly *CaseClassAdapterTest'  # iterate on one test class
 sbt scalafmtAll scalafmtSbt headerCreateAll # format and add license headers
 ./scripts/pre_commit_check.sh --fast        # quicker loop: no clean, no dependency checksums

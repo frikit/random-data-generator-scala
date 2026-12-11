@@ -252,13 +252,15 @@ These shapes fail with a message that names the limit and the way out, unless th
 Ensure `java -version` reports Java 21+ before running the local checks.
 
 ```bash
-./scripts/install_core.sh          # core at coreRevision, into .rdg-local-repo/
+./scripts/install_core.sh          # a development core into .rdg-local-repo/; no-op for a release
 ./scripts/pre_commit_check.sh      # the full gate; it runs install_core.sh too
 ./scripts/verify_examples_local.sh # the sbt and Mill examples against the locally published modules
 ```
 
-`install_core.sh` builds core from the sibling checkout `../random-data-generator-core` when it has the commit, and
-from GitHub otherwise; it never changes that checkout and never writes to `~/.m2`. `pre_commit_check.sh` runs
+The build takes the core release that `coreVersion` names from Maven Central, and `install_core.sh` does nothing.
+When `coreVersion` is a development build, `install_core.sh` builds core from the sibling checkout
+`../random-data-generator-core` when it has the commit, and from GitHub otherwise; it never changes that checkout and
+never writes to `~/.m2`. `pre_commit_check.sh` runs
 formatting and license headers, link and documentation-fact checks, compilation, the MiMa check and its self-test, tests with each
 module's coverage floor, and the dependency checksums. See [CONTRIBUTING.md](CONTRIBUTING.md) and
 [AGENTS.md](AGENTS.md).
