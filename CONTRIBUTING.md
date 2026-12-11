@@ -29,10 +29,11 @@ sbt --script-version
 ./scripts/install_core.sh
 ```
 
-Until core is on Maven Central, the build uses the core commit that `coreRevision` in `rdg.properties` names.
-`./scripts/install_core.sh` builds that commit and publishes it into `.rdg-local-repo/` at the repository root, which
-git ignores and `sbt clean` leaves alone; sbt stops at load with a message when it is missing or was put there some
-other way. The pre-commit gate and CI run the script themselves. Neither the build nor the scripts read or write
+The build takes core from Maven Central, at the release that `coreVersion` in `rdg.properties` names, and
+`./scripts/install_core.sh` then does nothing. When `coreVersion` is a development build of core instead, the script
+builds the core commit that `coreRevision` names and publishes it into `.rdg-local-repo/` at the repository root,
+which git ignores and `sbt clean` leaves alone; sbt stops at load with a message when it is missing or was put there
+some other way. The pre-commit gate and CI run the script themselves. Neither the build nor the scripts read or write
 `~/.m2` or `~/.ivy2/local`.
 
 The published modules run on Java 17 or later and are read by Scala 3.3 compilers, so their code keeps to the Java

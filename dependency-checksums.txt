@@ -48,6 +48,7 @@ a26573c1fedb494d2ff06d28db852d316f4d6fc3b43ed2247afbacd743d9ae50  https/repo1.ma
 7197bfcfdeca859c2da2d775f322f98b9fd722cb992760a9678ba4c706eac982  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark-util-visitor/0.62.2/flexmark-util-visitor-0.62.2.jar
 36bb72a3b57a99ff751190cb538ad553499bd49bc24763c642d58c61e9d5b171  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark-util/0.62.2/flexmark-util-0.62.2.jar
 5ebc1707b86c22c70a0ef7c5b7b38a9361c80b89b6bfd0e17be39ab0ed3272a6  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark/0.62.2/flexmark-0.62.2.jar
+5d1d2f0baacdf94dbec4180b64bdca80ecc0c4a23be133f4b95c8e3ac8f11b35  https/repo1.maven.org/maven2/io/github/frikit/random-data-generator-core/0.1.0/random-data-generator-core-0.1.0.jar
 97d1acaac82409be42e622d7a54d3ae9d08517e8aefdea3d2ba9791150c2f02d  https/repo1.maven.org/maven2/jline/jline/2.14.6/jline-2.14.6.jar
 8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3  https/repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar
 1f7dc450a0e116dcf9be7f7285f531bd59c6f9a88a85377bb0f716678e2d838a  https/repo1.maven.org/maven2/nl/big-o/liqp/0.9.2.3/liqp-0.9.2.3.jar

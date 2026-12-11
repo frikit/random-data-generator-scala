@@ -37,9 +37,8 @@ These modules are new: kRandom, which random-data-generator continues, had no Sc
   current repository development line: `0.1.0-SNAPSHOT`.
 - Every published module is compiled with Scala 3.3 (the LTS line) for Java 17 (`-release 17`) and runs on Java 17
   or later; building the repository needs JDK 21 or later.
-- Until random-data-generator-core is on Maven Central, the modules build against the core commit that
-  `coreRevision` in [rdg.properties](rdg.properties) names: `scripts/install_core.sh` builds that commit and
-  publishes it into `.rdg-local-repo/`, a Maven repository of this repository's own, as `coreVersion`.
+- The modules build against the random-data-generator-core release on Maven Central that `coreVersion` in
+  [rdg.properties](rdg.properties) names, and their POMs depend on it.
 - CI runs the tests on Java 17, Java 21 and Java 25, and the sbt and Mill examples.
 - Nothing is published to Maven Central yet. The owner releases by hand with the release workflow, which publishes
   the three modules through the Central Portal ([release runbook](docs/release-runbook.md)).
