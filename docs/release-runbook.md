@@ -100,10 +100,12 @@ listing every problem, unless:
      with the changelog section and the sbt coordinates as notes.
 7. **Close out.** Once Maven Central serves `<version>`, land a commit that sets `latestGaVersion` and
    `apiBaselineVersion` to it, moves `developmentVersion` on (for example to `0.1.1-SNAPSHOT`) together with the
-   examples' default, deletes every accepted-breaks file, and updates the sentences that say what is released, which
-   `./scripts/verify_documentation_facts.sh` checks. MiMa then protects the released API (`mimaFailOnNoPrevious`
-   turns on with the baseline). Run the examples against the published release on Maven Central, without
-   `.rdg-local-repo/`.
+   examples' default, deletes every accepted-breaks file, updates the sentences that say what is released, which
+   `./scripts/verify_documentation_facts.sh` checks, and records the jars of the new baseline that MiMa compares with,
+   with `./scripts/verify_dependency_checksums.sh --write`: review that the diff only replaces the previous
+   baseline's jars with them, or adds them after the first release, and that each is the one on Maven Central. MiMa
+   then protects the released API (`mimaFailOnNoPrevious` turns on with the baseline). Run the examples against the
+   published release on Maven Central, without `.rdg-local-repo/`.
 
 ## Recovery
 
