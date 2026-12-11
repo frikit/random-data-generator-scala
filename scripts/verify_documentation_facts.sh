@@ -130,10 +130,18 @@ grep -Fq "MILL_VERSION: '${MILL_VERSION}'" "${REPO_ROOT}/.github/workflows/conti
     || fail "CI does not install Mill ${MILL_VERSION}, the version of examples/scala-mill"
 
 for script in install_core.sh pre_commit_check.sh verify_api_compatibility_check.sh verify_dependency_checksums.sh \
-    verify_examples_local.sh; do
+    verify_examples_local.sh verify_release_facts.sh; do
     [[ -x "${REPO_ROOT}/scripts/${script}" ]] || fail "scripts/${script} is not executable"
 done
-grep -Fq 'not written yet' "${REPO_ROOT}/docs/release-runbook.md" || fail "release runbook does not say that the release workflow is not written yet"
+# The release runbook describes the release workflow and the system property of the release build that it runs.
+RELEASE_WORKFLOW=".github/workflows/release-maven-central.yml"
+[[ -f "${REPO_ROOT}/${RELEASE_WORKFLOW}" ]] || fail "${RELEASE_WORKFLOW} is missing"
+grep -Fq "${RELEASE_WORKFLOW}" "${REPO_ROOT}/docs/release-runbook.md" || fail "release runbook does not name ${RELEASE_WORKFLOW}"
+grep -Fq 'sys.props.get("rdg.releaseVersion")' "${REPO_ROOT}/project/RdgBuild.scala" \
+    || fail "project/RdgBuild.scala does not read the system property rdg.releaseVersion"
+for file in "${RELEASE_WORKFLOW}" docs/release-runbook.md; do
+    grep -Fq -- "-Drdg.releaseVersion=" "${REPO_ROOT}/${file}" || fail "${file} does not name -Drdg.releaseVersion"
+done
 
 # The contributor docs name files, classes and commands so that a reader can open and run them, and llms.txt
 # indexes them. Each name in backticks that looks like a repository path or a class, each relative link and anchor,

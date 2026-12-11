@@ -42,7 +42,7 @@ those two promises.
    random-data-generator-core first; this repository then moves `coreRevision` and `coreVersion` to it. Never copy
    core code here or reach into its `internal` packages.
 9. **Ask before you:** add a dependency or an sbt plugin, or upgrade one yourself, change or remove public API, add
-   public API the task did not ask for, change the values an existing seed gives, add a published module, write the
+   public API the task did not ask for, change the values an existing seed gives, add a published module, edit the
    release workflow, or delete files you did not create; and before you merge a pull request, push a tag, start a
    workflow (`gh workflow run`) or a release. Stop and report instead of guessing.
 10. **Work on a branch and open a pull request.** Never push to `main`, never force-push a shared
@@ -56,7 +56,7 @@ those two promises.
 | Change what the API, the adapter or a test integration generates, or any public declaration | [Determinism and compatibility](docs/development/determinism-and-compatibility.md) |
 | Write or fix tests, or understand why the gate failed | [Testing and the gate](docs/development/testing.md) |
 | Update a dependency, a plugin, or the pinned core | [Dependency reproducibility](docs/development/dependency-reproducibility.md) |
-| Prepare a release, or list an intended API break | [Release runbook](docs/release-runbook.md) (the release workflow is not written yet; the public API check and its accepted breaks are) |
+| Prepare or repair a release, or list an intended API break | [Release runbook](docs/release-runbook.md) (maintainers only) |
 | Know what users are promised | [VERSIONING.md](VERSIONING.md) |
 | See how users use the modules | The [Scala page](https://frikit.github.io/random-data-generator-core/scala/) of the documentation site |
 | Find any other document | [llms.txt](llms.txt), the index of every document in the repository |
