@@ -34,6 +34,11 @@ sbt takes dependencies from Maven Central and from `.rdg-local-repo/` only (`Thi
 `project/RdgBuild.scala` refuses at load a core that `scripts/install_core.sh` did not build; see
 [dependency reproducibility](dependency-reproducibility.md).
 
+The modules' version is `developmentVersion` from `rdg.properties`, and `publish` writes them into `.rdg-local-repo/`
+for the examples. A release build, `sbt -Drdg.releaseVersion=<version>`, gives them the version that
+`developmentVersion` prepares and publishes into sbt's staging directory for the Central Portal; the release workflow
+runs it (see the [release runbook](../release-runbook.md#the-release-build)).
+
 ## How the modules use core
 
 The `scala` module depends on `random-data-generator-core` at `coreVersion`, and the other two on the `scala` module,

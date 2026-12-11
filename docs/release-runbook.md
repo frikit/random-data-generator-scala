@@ -1,23 +1,138 @@
 # Release Runbook
 
-The release workflow is not written yet: publishing `random-data-generator-scala_3`, `-scalatest_3` and `-munit_3`
-to Maven Central is step 9 of the family's plan, and needs its own design then. Nothing in this repository publishes
-outside `.rdg-local-repo/` today (`ThisBuild / publishTo` in `build.sbt`).
+How `random-data-generator-scala_3`, `random-data-generator-scalatest_3` and `random-data-generator-munit_3` are
+published to Maven Central through the Central Portal (<https://central.sonatype.com>). The release workflow,
+`.github/workflows/release-maven-central.yml`, runs only when the owner starts it by hand, on `main`, with the version
+to release. It publishes the three modules at that version with sbt-ci-release, tags the commit `v<version>` once
+Maven Central serves them, and creates the GitHub Release, whose notes are the version's section of the changelog.
 
-## What a release will need
+## One-time setup
 
-These are known now; the runbook will describe each step once the workflow exists.
+### 1. Central Portal namespace
 
-- **A released core.** `coreVersion` in `rdg.properties` must be a core release on Maven Central, not a development
-  version (`-dev.`). A release check must refuse a development core, and with it the checksum script's exclusion of
-  the development core.
-- **Publishing.** sbt's publishing to the Central Portal under `io.github.frikit`, with signed artifacts, sources and
-  Scaladoc jars, and the POM data that `build.sbt` already sets (licence, SCM, developers).
-- **SBOMs.** The Gradle repositories attach CycloneDX SBOMs; an sbt counterpart is a separate decision.
-- **The API baseline.** After the release, the close-out commit sets `latestGaVersion` and `apiBaselineVersion` to
-  it, moves `developmentVersion` on, and deletes every accepted-breaks file, so MiMa protects the released API
-  (`mimaFailOnNoPrevious` turns on with it).
-- **Consumer checks.** The examples run against the published release on Maven Central, without `.rdg-local-repo/`.
+`io.github.frikit` is claimed in the Central Portal under the publisher's account for the whole family, and a
+namespace covers every artifact under it. Verify at <https://central.sonatype.com> → "Namespaces".
+
+### 2. GitHub repository secrets
+
+The workflow needs four repository secrets, with the same names and the same values as in the other repositories of
+the family, so the values that publish core publish these modules too:
+
+| Secret | What it is |
+| --- | --- |
+| `CENTRAL_PORTAL_USERNAME` | The username half of a Central Portal user token (Account → "Generate User Token") |
+| `CENTRAL_PORTAL_PASSWORD` | The password half of that token |
+| `GPG_SIGNING_KEY` | The ASCII-armoured private signing key (`gpg --armor --export-secret-keys <key-id>`), raw or base64-encoded |
+| `GPG_SIGNING_PASSWORD` | The passphrase of that key |
+
+The Gradle repositories take the raw armoured key and sbt-ci-release takes it base64-encoded; the workflow accepts
+either and encodes armoured text itself, so the secret can hold the value pasted into the other repositories. The
+public half of the key must be on a public keyserver (for example `keys.openpgp.org`), or the Central Portal's
+validation fails. A run stops before anything is built when any of the four secrets is missing.
+
+## The release build
+
+`sbt -Drdg.releaseVersion=<version>` is a release build (`releaseVersion` in `project/RdgBuild.scala`). It loads only
+when `<version>` is `developmentVersion` without `-SNAPSHOT`, so a release publishes the version that `rdg.properties`
+and the changelog name and no other. It gives every module that version, and publishes into sbt's local staging
+directory, `target/sona-staging`, instead of `.rdg-local-repo/`. Every other build keeps `developmentVersion` and
+`.rdg-local-repo/`: the examples, the MiMa check and its self-test with the `0.0.0-api-check` baseline are unchanged.
+sbt-dynver, which sbt-ci-release brings, would read the version and whether it is a snapshot from git; `build.sbt`
+sets both from `rdg.properties` instead.
+
+The workflow runs sbt-ci-release's `ci-release` command in a release build. It imports the signing key into gpg, and
+publishes a stable release only when `GITHUB_REF` names a tag, so the workflow hands it the tag that it made on the
+runner. It then runs `clean`, `+publishSigned`, which writes each module's jar, sources jar, Scaladoc jar and POM, each
+with its `.asc` signature, into the staging directory, and `sonaRelease`, which uploads them as one bundle, an
+AUTOMATIC deployment, and waits until the Central Portal has published it. With `sonaUpload` instead
+(`CI_SONATYPE_RELEASE` in the workflow), the deployment would wait for a manual "Publish" in the Portal. The plugin
+exits successfully when it decides to publish nothing ("doing nothing"); the workflow fails then.
+
+The POMs carry the licence, SCM, developers and description that `build.sbt` sets, name no repository, and depend on
+`random-data-generator-core` at `coreVersion`. No SBOM is attached: the Gradle repositories attach CycloneDX SBOMs, and
+an sbt counterpart is a separate decision.
+
+## Release facts
+
+`./scripts/verify_release_facts.sh <version>` checks the release commit, and the workflow runs it first. It fails,
+listing every problem, unless:
+
+- `<version>` is a SemVer version, and `developmentVersion` is `<version>-SNAPSHOT`;
+- `CHANGELOG.md` has a dated `## [<version>] - YYYY-MM-DD` section, its `[Unreleased]` link compares from
+  `v<version>`, and its `[<version>]` link compares from the previous release, or for the first release names the tag;
+- `latestGaVersion` still names the previous release in the changelog, or is empty before the first release: it names
+  what Maven Central serves, and GitHub shows `main` at once;
+- `coreVersion` is a core release, `MAJOR.MINOR.PATCH` without `-dev.`, and `dependency-checksums.txt` verifies its
+  jar. `scripts/verify_dependency_checksums.sh` leaves out only the development core of `.rdg-local-repo/`, so a
+  released core is verified like any other jar.
+
+## Cutting a release
+
+1. **Decide the version,** as [VERSIONING.md](../VERSIONING.md) defines it. The first release is `0.1.0`. Before
+   1.0.0, a minor release, such as `0.2.0`, for new features and for removed or incompatibly changed public API or
+   changed seeded output, and a patch release, such as `0.1.1`, for fixes only; from 1.0.0, SemVer. Every release
+   needs a passing `sbt mimaReportBinaryIssues`, which lets a major release, or before 1.0.0 a minor one, break only
+   what its accepted-breaks file lists; see [Public API compatibility](#public-api-compatibility).
+2. **Build against a core release.** When core is a development build, move `coreVersion` to the core release on
+   Maven Central that holds `coreRevision`, as [dependency reproducibility](development/dependency-reproducibility.md)
+   describes, record its jar with `./scripts/verify_dependency_checksums.sh --write`, and land that in its own pull
+   request.
+3. **Land any last commits on `main`.** `./scripts/pre_commit_check.sh` and `./scripts/verify_examples_local.sh` must
+   pass.
+4. **Cut the release commit.** In `CHANGELOG.md`, promote `[Unreleased]` to `[<version>] - <YYYY-MM-DD>`, add a fresh
+   empty `[Unreleased]` heading, and update the links at the bottom: `[Unreleased]` compares from `v<version>`, and
+   `[<version>]` compares from the previous release (for the first release it names the tag,
+   `…/releases/tag/v<version>`). Change nothing else: `latestGaVersion`, `developmentVersion`, and every sentence and
+   coordinate that says what is released keep their values until Maven Central serves `<version>`. Run
+   `./scripts/verify_release_facts.sh <version>` and `./scripts/verify_documentation_facts.sh`, and land the commit
+   on `main` through a pull request.
+5. **Start the workflow.** GitHub → "Actions" → "release-maven-central" → "Run workflow" on `main`, with `version`
+   the SemVer version without a `v`.
+6. **Watch it.**
+   - "Check the release facts and the publishing secrets" refuses another branch, runs the facts check and requires
+     the four secrets.
+   - "Verify" runs every job of the CI workflow: the tests on Java 17, 21 and 25 with the coverage floors, the
+     formatting, documentation, compilation and public API checks, the self-test of the API check, the dependency
+     checksums and the examples.
+   - "Publish to Maven Central" finds out what is already released (see [Recovery](#recovery)), converts the signing
+     key, verifies the dependency checksums on its runner, tags the commit on the runner, runs `ci-release`, waits up
+     to 30 minutes until Maven Central serves the POM of each module, pushes the tag, and creates the GitHub Release
+     with the changelog section and the sbt coordinates as notes.
+7. **Close out.** Once Maven Central serves `<version>`, land a commit that sets `latestGaVersion` and
+   `apiBaselineVersion` to it, moves `developmentVersion` on (for example to `0.1.1-SNAPSHOT`) together with the
+   examples' default, deletes every accepted-breaks file, and updates the sentences that say what is released, which
+   `./scripts/verify_documentation_facts.sh` checks. MiMa then protects the released API (`mimaFailOnNoPrevious`
+   turns on with the baseline). Run the examples against the published release on Maven Central, without
+   `.rdg-local-repo/`.
+
+## Recovery
+
+A version on Maven Central can never be replaced or taken back. The workflow pushes the tag only once Maven Central
+serves the version, and before it publishes it finds out what is already released:
+
+| Maven Central serves `<version>` | `v<version>` on GitHub | What the run does |
+| --- | --- | --- |
+| no | none | Publishes, tags and creates the release |
+| yes | at the run's commit | Only makes sure that the GitHub Release exists |
+| yes | none | A re-run of the run that published it tags that run's commit and creates the release; a new run stops, since it cannot tell whether `main` has moved since |
+| no | any | Stops: a tag without the version on Maven Central was not made by the workflow |
+| any | at another commit | Stops |
+
+- **It failed before "Publish to Maven Central" started uploading,** in the facts, the secrets, a CI job or the
+  build: nothing is published. Fix the cause on `main` and start a new run.
+- **It failed in or after the upload.** Look at the deployment at <https://central.sonatype.com> → "Deployments",
+  named `io.github.frikit:random-data-generator-scala-build:<version>:` and a random suffix, after the build's root
+  project, which uploads the bundle of all three modules. If it failed validation, nothing is published: fix the cause (often the public key missing from the keyserver)
+  and start a new run. If it is publishing or published, wait until Maven Central serves the POM, then re-run the
+  failed run ("Re-run all jobs"): it tags the run's commit, pushes the tag and creates the release without
+  publishing again. A re-run before Maven Central serves the version uploads it again, so wait.
+- **The GitHub Release is missing although the tag exists:** start a new run with the same version on the tagged
+  commit, or create it by hand with `gh release create v<version> --verify-tag`.
+- **GitHub no longer offers the re-run** (runs can be re-run for 30 days) and the tag is missing: tag the commit that
+  the run printed (`git tag -a v<version> <commit> -m "Release v<version>"`), push the tag, and create the release
+  by hand.
+
+A published version that turns out to be wrong is never published again: release the next patch version.
 
 ## Public API compatibility
 

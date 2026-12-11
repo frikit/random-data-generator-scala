@@ -3,12 +3,17 @@ val facts = RdgBuild.properties(file(".").getCanonicalFile)
 val coreVersion = facts("coreVersion")
 val apiBaselineVersion = facts("apiBaselineVersion")
 val localRepository = RdgBuild.localRepository(file(".").getCanonicalFile)
+// A release build: the release workflow passes -Drdg.releaseVersion=<version>, the version that developmentVersion
+// prepares (docs/release-runbook.md). Every other build is developmentVersion and publishes into .rdg-local-repo/.
+val releaseVersion = RdgBuild.releaseVersion(facts)
 
 val scalaTestVersion = "3.2.20"
 val munitVersion = "1.3.6"
 
 ThisBuild / organization := "io.github.frikit"
-ThisBuild / version := facts("developmentVersion")
+// sbt-dynver, which sbt-ci-release brings, derives version and isSnapshot from git; this build takes both from here.
+ThisBuild / version := releaseVersion.getOrElse(facts("developmentVersion"))
+ThisBuild / isSnapshot := (ThisBuild / version).value.endsWith("-SNAPSHOT")
 ThisBuild / scalaVersion := "3.3.9"
 ThisBuild / organizationName := "random-data-generator contributors"
 ThisBuild / startYear := Some(2026)
@@ -35,9 +40,13 @@ ThisBuild / externalResolvers := Seq(
 // chain, so each project sets it (bridgeSettings); a ThisBuild value would be shadowed.
 lazy val bridgeSettings = Seq(scalaCompilerBridgeResolvers := Seq(Resolver.DefaultMavenRepository))
 
-// The modules are published only into .rdg-local-repo/, for the consumer examples (scripts/verify_examples_local.sh).
-// Publishing to Maven Central is not set up yet.
-ThisBuild / publishTo := Some(MavenCache("rdg-local-publish", localRepository))
+// The modules are published into .rdg-local-repo/, for the consumer examples (scripts/verify_examples_local.sh). A
+// release build publishes into sbt's local staging directory (target/sona-staging), from which sonaRelease uploads
+// the bundle to the Central Portal; sbt-ci-release keeps a publishTo that the build sets.
+ThisBuild / publishTo := {
+  if (releaseVersion.isDefined) localStaging.value
+  else Some(MavenCache("rdg-local-publish", localRepository))
+}
 ThisBuild / publishConfiguration := publishConfiguration.value.withOverwrite(true)
 ThisBuild / versionScheme := Some("early-semver")
 // The POMs name no repository: users resolve these modules and core from Maven Central.

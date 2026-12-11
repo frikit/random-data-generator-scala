@@ -80,5 +80,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   occurs, and on any accepted-breaks file of another line or of a patch line, a minor line from 1.0.0 or 0.0.0.
   `scripts/verify_api_compatibility_check.sh`, which the full gate runs, checks each of these cases against a baseline
   that it publishes in a temporary copy of the repository.
+- The release workflow, `.github/workflows/release-maven-central.yml`, which the owner starts by hand on `main` with a
+  version, publishes the three modules at that version to Maven Central through the Central Portal with
+  sbt-ci-release 1.12.1, signed and with sources and Scaladoc jars, then tags the commit `v<version>` and creates the
+  GitHub Release from the changelog. It first runs `scripts/verify_release_facts.sh`, which refuses a development
+  core among other facts, and every CI job. `sbt -Drdg.releaseVersion=<version>` is the release build that it runs;
+  every other build keeps `developmentVersion` and publishes into `.rdg-local-repo/` as before.
 
 [Unreleased]: https://github.com/frikit/random-data-generator-scala/commits/main

@@ -1,18 +1,29 @@
 # SHA-256 of every jar the build resolves; scripts/verify_dependency_checksums.sh checks it and
 # --write records it after a reviewed update. Paths are relative to the coursier cache or sbt's boot
 # directory.
+10aaf3bf7843359ce0587cbbb4a796bae3a193df25eaecaacfb34801bd8b3d3d  https/repo1.maven.org/maven2/com/eed3si9n/gigahorse-core_2.12/0.4.0/gigahorse-core_2.12-0.4.0.jar
+f70834aabec2d304143c1ff5b146baf020ee365d35a1804be029b0fd1b86620e  https/repo1.maven.org/maven2/com/eed3si9n/gigahorse-okhttp_2.12/0.4.0/gigahorse-okhttp_2.12-0.4.0.jar
 53ca085f4a150f703f49e1aabd935bd03b43e1ea3d55d135438292af22cef56b  https/repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-annotations/2.21/jackson-annotations-2.21.jar
 12e8655b100267b44d0f14d01b1f5082a5105e616174dc4307be1a761e92407b  https/repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-core/2.21.2/jackson-core-2.21.2.jar
 8c982f01f148d805f0aaac2339011244757e0df7c6ff8951f2fa3f433b8ed849  https/repo1.maven.org/maven2/com/fasterxml/jackson/core/jackson-databind/2.21.2/jackson-databind-2.21.2.jar
 d25551812fa0c14f37cabaa9401e63eadcea42ce36311183af5622d5bc8a1bc7  https/repo1.maven.org/maven2/com/fasterxml/jackson/dataformat/jackson-dataformat-yaml/2.21.2/jackson-dataformat-yaml-2.21.2.jar
 cf5034791afbbec5139d539c1a94194f172d52a516ad9c25aad5f235a937c747  https/repo1.maven.org/maven2/com/fasterxml/jackson/datatype/jackson-datatype-jsr310/2.13.2/jackson-datatype-jsr310-2.13.2.jar
+61506281c556118c7ebd9dfafbc3562ef0384049dbc57d501bfc3c3edf418201  https/repo1.maven.org/maven2/com/github/sbt/dynver_2.12/5.1.1/dynver_2.12-5.1.1.jar
+96641a0599b1e8057fbba0711222e6c872ee3595470267297c080097ea38f74e  https/repo1.maven.org/maven2/com/github/sbt/pgp-library_2.12/2.3.2/pgp-library_2.12-2.3.2.jar
+1e4b85d614bb28e4f4fa0615d8081252f849764213b77bd3f7cf10d3a6b815c6  https/repo1.maven.org/maven2/com/github/sbt/sbt-ci-release_2.12_1.0/1.12.1/sbt-ci-release_2.12_1.0-1.12.1.jar
+fcf0fe62add0c4cb1df4c7d5b1fdb2e84b63416079854463f82967c07661d4ad  https/repo1.maven.org/maven2/com/github/sbt/sbt-dynver_2.12_1.0/5.1.1/sbt-dynver_2.12_1.0-5.1.1.jar
 fea6be1b33d3a41644dce6e29f4dd87cb8024216e6d1b491368286f22d8b2ae9  https/repo1.maven.org/maven2/com/github/sbt/sbt-header_2.12_1.0/5.11.0/sbt-header_2.12_1.0-5.11.0.jar
+3ff6c781c5e174f29de939bd147f33a138fc3ec7570b7de6df883c16b4415a8e  https/repo1.maven.org/maven2/com/github/sbt/sbt-pgp_2.12_1.0/2.3.2/sbt-pgp_2.12_1.0-2.3.2.jar
+05296e96f8d7d2b1f5d3fa349a92e6a6186f088e52ed55f5dc473ab2de858411  https/repo1.maven.org/maven2/com/github/sbt/sbt2-compat_2.12_1.0/0.1.0/sbt2-compat_2.12_1.0-0.1.0.jar
 61ba4dc49adca95243beaa0569adc2a23aedb5292ae78aa01186fa782ebdc5c2  https/repo1.maven.org/maven2/com/googlecode/java-diff-utils/diffutils/1.3.0/diffutils-1.3.0.jar
 57bd285ff4c4aa706fbe26e08e344881b0fc05a1a7ef8928385fab9b5208de81  https/repo1.maven.org/maven2/com/lihaoyi/fansi_2.12/0.5.1/fansi_2.12-0.5.1.jar
 b3be5e4f73dca4dfc8d2036198d5792163927318831258bdfbe9a786994a2ad1  https/repo1.maven.org/maven2/com/lihaoyi/sourcecode_2.12/0.4.4/sourcecode_2.12-0.4.4.jar
+faf6deb90ddf90346b350bb24f00991f27984c4b0d18dd159b93cbd44131b455  https/repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/3.14.0/okhttp-3.14.0.jar
+f80ce42d2ffac47ad4c47e1d6f980d604d247ceb1a886705cf4581ab0c9fe2b8  https/repo1.maven.org/maven2/com/squareup/okio/okio/1.17.2/okio-1.17.2.jar
 47d13e3196c84f2a8ccd014ae563738c3da5b7406b38e03505ec0601a2f4fc37  https/repo1.maven.org/maven2/com/typesafe/config/1.4.9/config-1.4.9.jar
 4adf69a201557283578bb349c3ec24b6da8ed4dd4d9ffff0c79f935a3b37c633  https/repo1.maven.org/maven2/com/typesafe/mima-core_2.12/1.2.1/mima-core_2.12-1.2.1.jar
 15cc75e4b5a4365dc41266ceea25dbf5535097bab07d4831b5c3b33549c85be4  https/repo1.maven.org/maven2/com/typesafe/sbt-mima-plugin_2.12_1.0/1.2.1/sbt-mima-plugin_2.12_1.0-1.2.1.jar
+cf144ec0adeb7f97da59542910ef18471f03fde2e174148e711b7f071155c7e4  https/repo1.maven.org/maven2/com/typesafe/ssl-config-core_2.12/0.2.2/ssl-config-core_2.12-0.2.2.jar
 996f33ef589d0aa851e8bc3e0e2a0faff1b0447c35a9cd02ac9bec4c400d7a94  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark-ext-anchorlink/0.62.2/flexmark-ext-anchorlink-0.62.2.jar
 527d4a294778d7dcc7f309d407eba0526816ced2d691c51308606b286abf6573  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark-ext-autolink/0.62.2/flexmark-ext-autolink-0.62.2.jar
 dcdefc2da8ec742ab81605276ebf300962613499c1196fb87e082bd76bc61789  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark-ext-emoji/0.62.2/flexmark-ext-emoji-0.62.2.jar
@@ -40,6 +51,9 @@ a26573c1fedb494d2ff06d28db852d316f4d6fc3b43ed2247afbacd743d9ae50  https/repo1.ma
 97d1acaac82409be42e622d7a54d3ae9d08517e8aefdea3d2ba9791150c2f02d  https/repo1.maven.org/maven2/jline/jline/2.14.6/jline-2.14.6.jar
 8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3  https/repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar
 1f7dc450a0e116dcf9be7f7285f531bd59c6f9a88a85377bb0f716678e2d838a  https/repo1.maven.org/maven2/nl/big-o/liqp/0.9.2.3/liqp-0.9.2.3.jar
+1463bb2cb8737e9ae34f5bd93f48e27711365bb277f4918f44608ed89b68792d  https/repo1.maven.org/maven2/org/bouncycastle/bcpg-jdk18on/1.78.1/bcpg-jdk18on-1.78.1.jar
+add5915e6acfc6ab5836e1fd8a5e21c6488536a8c1f21f386eeb3bf280b702d7  https/repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/1.78.1/bcprov-jdk18on-1.78.1.jar
+d9fa56f97b0f761ce3bc8d9d74c5d7137a987bf5bd3abfe1003f9bafa45a1d2f  https/repo1.maven.org/maven2/org/bouncycastle/bcutil-jdk18on/1.78.1/bcutil-jdk18on-1.78.1.jar
 66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9  https/repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
 d74599cef2b363fdb3cdd3198515aca090e3ea3e98b2ba473c6e46f114dab272  https/repo1.maven.org/maven2/org/jetbrains/annotations/15.0/annotations-15.0.jar
 19cfcc9d3c78a1c6cfe4c6c9599f16a657e4bf8da43940fc4b875373236dc258  https/repo1.maven.org/maven2/org/jline/jline-native/3.29.0/jline-native-3.29.0.jar
@@ -51,8 +65,10 @@ fd68a98b32b1132035c62102e5df0b0fdc358e7c87a9f876ce7071450b4d10da  https/repo1.ma
 a80be030f6386f18111cad9161c0b6983157352a1b59a59e6002172f0d321c04  https/repo1.maven.org/maven2/org/nibor/autolink/autolink/0.6.0/autolink-0.6.0.jar
 6ecc0fc776af04e2bfd2bf42d618ab5161440dcb8a0e7dff9e84c065c7cec3dd  https/repo1.maven.org/maven2/org/objenesis/objenesis/3.6/objenesis-3.6.jar
 920f62979293069cf721865f931e42f9f7b0b2720ee9f6a9ddff76a19ecf8d4e  https/repo1.maven.org/maven2/org/portable-scala/portable-scala-reflect_2.13/1.1.3/portable-scala-reflect_2.13-1.1.3.jar
+cc09ab0b140e0d0496c2165d4b32ce24f4d6446c0a26c5dc77b06bdf99ee8fae  https/repo1.maven.org/maven2/org/reactivestreams/reactive-streams/1.0.2/reactive-streams-1.0.2.jar
 75ac366e8ecb691e06a7e85041eed0f67919a646e5262fa0901225698c104375  https/repo1.maven.org/maven2/org/scala-lang/modules/scala-asm/9.9.0-scala-1/scala-asm-9.9.0-scala-1.jar
 40d7c1719db7940a7101509dff407f1ff67baf01abd1f40547b04077d94a92e5  https/repo1.maven.org/maven2/org/scala-lang/modules/scala-collection-compat_2.12/2.14.0/scala-collection-compat_2.12-2.14.0.jar
+24985eb43e295a9dd77905ada307a850ca25acf819cdb579c093fc6987b0dbc2  https/repo1.maven.org/maven2/org/scala-lang/modules/scala-parser-combinators_2.12/1.1.2/scala-parser-combinators_2.12-1.1.2.jar
 4932c56a2d5aae77ae8d7ac6bed1f21d48268fdbac8b4e5f3ca5196ad10fd93e  https/repo1.maven.org/maven2/org/scala-lang/modules/scala-xml_2.12/2.3.0/scala-xml_2.12-2.3.0.jar
 b4ba143225af5111c613229cd05c1706e607120b280fc0307da04bc801b02c4e  https/repo1.maven.org/maven2/org/scala-lang/modules/scala-xml_2.12/2.4.0/scala-xml_2.12-2.4.0.jar
 48f22343575f4b1d6550eecc42d4b7f0a0d30223c72f015d8d893feab4cbeecd  https/repo1.maven.org/maven2/org/scala-lang/modules/scala-xml_3/2.1.0/scala-xml_3-2.1.0.jar
@@ -112,6 +128,7 @@ f7c488393cdbc04ddf36a10bdb57f30e23ae7a1823e3e24401d0f209146e6849  https/repo1.ma
 78e3fbbc52935f2b01692cda1ebf48bc091da043e9c3148858fea90ea3b081ee  https/repo1.maven.org/maven2/org/scoverage/scalac-scoverage-domain_2.12/2.5.2/scalac-scoverage-domain_2.12-2.5.2.jar
 2402fc63c1903d4dac0340566a7f019fd03c174e02b7c7e2e0f78eea15a8ef8f  https/repo1.maven.org/maven2/org/scoverage/scalac-scoverage-reporter_2.12/2.5.2/scalac-scoverage-reporter_2.12-2.5.2.jar
 19997f0fc4c20bad1f4aa27317386f734b1f3ba9ef35cbee75f802b4af068c55  https/repo1.maven.org/maven2/org/scoverage/scalac-scoverage-serializer_2.12/2.5.2/scalac-scoverage-serializer_2.12-2.5.2.jar
+18c4a0095d5c1da6b817592e767bb23d29dd2f560ad74df75ff3961dbde25b79  https/repo1.maven.org/maven2/org/slf4j/slf4j-api/1.7.25/slf4j-api-1.7.25.jar
 7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439  https/repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.20/slf4j-api-2.0.20.jar
 bffacf6bfc346d4822b2c18e62fb39f18418beeb41f849761ff9ac1c20a9aea9  https/repo1.maven.org/maven2/org/typelevel/paiges-core_2.12/0.4.4/paiges-core_2.12-0.4.4.jar
 e6682acf1ace77508ef13649cbf4f8d09d2cf5457bdb61d25ffb6ac0233d78dd  https/repo1.maven.org/maven2/org/yaml/snakeyaml/2.5/snakeyaml-2.5.jar

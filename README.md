@@ -41,8 +41,8 @@ These modules are new: kRandom, which random-data-generator continues, had no Sc
   `coreRevision` in [rdg.properties](rdg.properties) names: `scripts/install_core.sh` builds that commit and
   publishes it into `.rdg-local-repo/`, a Maven repository of this repository's own, as `coreVersion`.
 - CI runs the tests on Java 17, Java 21 and Java 25, and the sbt and Mill examples.
-- Nothing is published to Maven Central yet; the release workflow is not written
-  ([release runbook](docs/release-runbook.md)).
+- Nothing is published to Maven Central yet. The owner releases by hand with the release workflow, which publishes
+  the three modules through the Central Portal ([release runbook](docs/release-runbook.md)).
 
 ## Install
 

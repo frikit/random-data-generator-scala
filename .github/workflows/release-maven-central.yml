@@ -1,0 +1,300 @@
+name: release-maven-central
+
+# Publishes random-data-generator-scala_3, -scalatest_3 and -munit_3 at the version given to the Central Portal with
+# sbt-ci-release, tags the commit v<version> and creates its GitHub Release, whose notes are the version's section of
+# CHANGELOG.md. It runs only by hand, on main, and only after the release facts, the publishing secrets and every CI
+# job have passed (docs/release-runbook.md).
+#
+# The four secrets carry the same names, and the same values, as in the other repositories of the family.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SemVer release version (example: 0.1.0)"
+        required: true
+        default: "0.1.0"
+
+# Two runs must not publish or tag at the same time.
+concurrency:
+  group: maven-central-release-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Check the release facts and the publishing secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require the main branch
+        run: |
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::Releases run from refs/heads/main only, not ${GITHUB_REF}."
+            exit 1
+          fi
+
+      - name: Verify release facts
+        env:
+          VERSION: ${{ inputs.version }}
+        run: ./scripts/verify_release_facts.sh "${VERSION}"
+
+      # All four are required: a half-configured repository would otherwise fail deep inside sbt, after the whole CI
+      # run, with a message about something else.
+      - name: Require the publishing secrets
+        env:
+          CENTRAL_PORTAL_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
+          CENTRAL_PORTAL_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
+          GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
+          GPG_SIGNING_PASSWORD: ${{ secrets.GPG_SIGNING_PASSWORD }}
+        run: |
+          missing=()
+          [[ -n "${CENTRAL_PORTAL_USERNAME}" ]] || missing+=(CENTRAL_PORTAL_USERNAME)
+          [[ -n "${CENTRAL_PORTAL_PASSWORD}" ]] || missing+=(CENTRAL_PORTAL_PASSWORD)
+          [[ -n "${GPG_SIGNING_KEY}" ]] || missing+=(GPG_SIGNING_KEY)
+          [[ -n "${GPG_SIGNING_PASSWORD}" ]] || missing+=(GPG_SIGNING_PASSWORD)
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::The repository secrets ${missing[*]} are missing, so nothing can be published (docs/release-runbook.md, One-time setup)."
+            exit 1
+          fi
+          echo "All four publishing secrets are set."
+
+  # Every CI job: the tests on Java 17, 21 and 25 with the coverage floors, formatting, licence headers, the
+  # documentation checks, the public API check and its self-test, the dependency checksums and the examples.
+  verify:
+    name: Verify
+    needs: preflight
+    uses: ./.github/workflows/continuous-integration-workflow.yml
+
+  release:
+    name: Publish to Maven Central
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Stops a hung run. sonaRelease waits, without a deadline of its own, until the Central Portal has published the
+    # deployment; "Await Maven Central" then waits up to 30 minutes more.
+    timeout-minutes: 120
+    permissions:
+      contents: write # to push the tag and create the GitHub Release
+    env:
+      VERSION: ${{ inputs.version }}
+      TAG: v${{ inputs.version }}
+      POM_URL: https://repo1.maven.org/maven2/io/github/frikit/random-data-generator-scala_3/${{ inputs.version }}/random-data-generator-scala_3-${{ inputs.version }}.pom
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every tag, for the state below and the previous release of the notes
+          # sbt and its plugins run after this step: keep the write token out of .git/config. The repository is
+          # public, so the tag lookups need no credentials; the tag push passes the token itself.
+          persist-credentials: false
+
+      # A version on Maven Central can never be taken back or replaced, and the tag is pushed only once Maven Central
+      # serves the version. So:
+      # - not on Maven Central, no tag: publish, then tag and release;
+      # - on Maven Central, tag at this commit: only make sure the GitHub Release exists;
+      # - on Maven Central, no tag: a re-run of the run that published it (same commit) tags and releases; a new run
+      #   stops, because it cannot tell that main has not moved since;
+      # - a tag on another commit, or a tag without the version on Maven Central: stop.
+      - name: Find out what is already released
+        id: state
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+
+          # git ls-remote --exit-code exits 0 when the tag exists and 2 when the remote answers without it. Any other
+          # status means the remote did not answer: stop before anything is signed or uploaded.
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/${TAG}" > /dev/null || status=$?
+          case "${status}" in
+            0)
+              git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+              tag_commit="$(git rev-parse "refs/tags/${TAG}^{commit}")"
+              ;;
+            2) tag_commit="" ;;
+            *)
+              echo "::error::git ls-remote failed with exit ${status}, so whether ${TAG} exists is unknown. Nothing was published; run the workflow again."
+              exit 1
+              ;;
+          esac
+
+          code="$(curl --silent --show-error --location --retry 5 --retry-delay 10 --output /dev/null --write-out '%{http_code}' "${POM_URL}")"
+          case "${code}" in
+            200) on_central=true ;;
+            404) on_central=false ;;
+            *)
+              echo "::error::${POM_URL} answered HTTP ${code}, so whether ${VERSION} is on Maven Central is unknown. Nothing was published; run the workflow again."
+              exit 1
+              ;;
+          esac
+          echo "commit ${head}; ${TAG} on origin: ${tag_commit:-none}; ${VERSION} on Maven Central: ${on_central}; run attempt ${GITHUB_RUN_ATTEMPT}"
+
+          if [[ -n "${tag_commit}" && "${tag_commit}" != "${head}" ]]; then
+            echo "::error::${TAG} already points to ${tag_commit}, not to this commit ${head}."
+            exit 1
+          fi
+          if [[ "${on_central}" == false && -n "${tag_commit}" ]]; then
+            echo "::error::${TAG} exists, but Maven Central does not serve ${VERSION}. The workflow pushes the tag only after Maven Central serves the version; see docs/release-runbook.md, Recovery."
+            exit 1
+          fi
+          if [[ "${on_central}" == false ]]; then
+            publish=true
+            push_tag=true
+          elif [[ -n "${tag_commit}" ]]; then
+            echo "::notice::${VERSION} is on Maven Central and ${TAG} points to this commit; only the GitHub Release is made sure of."
+            publish=false
+            push_tag=false
+          elif (( GITHUB_RUN_ATTEMPT > 1 )); then
+            echo "::notice::${VERSION} is on Maven Central without ${TAG}; this re-run tags its commit without publishing again."
+            publish=false
+            push_tag=true
+          else
+            echo "::error::${VERSION} is on Maven Central, but ${TAG} does not exist, and a new run cannot tell whether this commit is the one that was published. Re-run the run that published it, or tag by hand (docs/release-runbook.md, Recovery)."
+            exit 1
+          fi
+          echo "publish=${publish}" >> "${GITHUB_OUTPUT}"
+          echo "push-tag=${push_tag}" >> "${GITHUB_OUTPUT}"
+
+      # sbt-ci-release wants the signing key base64-encoded; Gradle's useInMemoryPgpKeys, in the other repositories of
+      # the family, wants it raw. Accept either, so the same secret value serves every repository.
+      - name: Put the signing key in the form sbt-ci-release expects
+        if: steps.state.outputs.publish == 'true'
+        env:
+          GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
+        run: |
+          if printf '%s' "${GPG_SIGNING_KEY}" | grep -q 'BEGIN PGP'; then
+            encoded="$(printf '%s' "${GPG_SIGNING_KEY}" | base64 -w0)"
+            echo "The signing key was armoured text; encoded it."
+          else
+            encoded="$(printf '%s' "${GPG_SIGNING_KEY}" | tr -d ' \n')"
+            echo "The signing key was already base64."
+          fi
+          echo "::add-mask::${encoded}"
+          echo "PGP_SECRET=${encoded}" >> "${GITHUB_ENV}"
+
+      - name: Set up Java 21 (Temurin)
+        if: steps.state.outputs.publish == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up sbt
+        if: steps.state.outputs.publish == 'true'
+        uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+
+      # The jars that build the published artifacts on this runner are the recorded ones.
+      - name: Verify dependency checksums
+        if: steps.state.outputs.publish == 'true'
+        run: ./scripts/verify_dependency_checksums.sh
+
+      # The tag is made here, for sbt-ci-release, and pushed only after Maven Central serves the version, so a failed
+      # publish leaves no tag behind.
+      - name: Tag the release commit
+        if: steps.state.outputs.push-tag == 'true'
+        run: |
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            tag -a "${TAG}" -m "Release ${TAG}"
+
+      # -Drdg.releaseVersion sets the version of every module and publishes into sbt's local staging directory
+      # (build.sbt); the build refuses a version that developmentVersion does not prepare. sbt-ci-release publishes a
+      # stable release only when GITHUB_REF names a tag, and the runner sets it to the branch, so the sbt process is
+      # handed the tag made above. ci-release runs clean, +publishSigned and then CI_SONATYPE_RELEASE: sonaRelease
+      # uploads the bundle as an AUTOMATIC deployment and waits until the Central Portal has published it. The plugin
+      # exits 0 when it decides to publish nothing; that is an error here.
+      - name: Publish to Maven Central
+        if: steps.state.outputs.publish == 'true'
+        env:
+          SONATYPE_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
+          PGP_PASSPHRASE: ${{ secrets.GPG_SIGNING_PASSWORD }}
+          # PGP_SECRET comes from the step that converts the signing key, through GITHUB_ENV.
+          CI_SONATYPE_RELEASE: sonaRelease
+        run: |
+          set -euo pipefail
+          GITHUB_REF="refs/tags/${TAG}" sbt -batch -Dsbt.supershell=false -Drdg.releaseVersion="${VERSION}" ci-release \
+            2>&1 | tee ci-release.log
+          if grep -q 'doing nothing' ci-release.log; then
+            echo "::error::sbt ci-release decided not to publish; its reason is in the output above."
+            exit 1
+          fi
+
+      - name: Await Maven Central
+        if: steps.state.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          deadline=$(( SECONDS + 30 * 60 ))
+          for module in scala scalatest munit; do
+            artifact="random-data-generator-${module}_3"
+            pom="https://repo1.maven.org/maven2/io/github/frikit/${artifact}/${VERSION}/${artifact}-${VERSION}.pom"
+            until curl --fail --silent --location --head --output /dev/null "${pom}"; do
+              if (( SECONDS >= deadline )); then
+                echo "::error::Maven Central does not serve ${pom} 30 minutes after the Central Portal published it. No tag was pushed. Once it does, re-run this run (docs/release-runbook.md, Recovery)."
+                exit 1
+              fi
+              echo "Maven Central does not serve ${artifact} ${VERSION} yet; checking again in 60 seconds."
+              sleep 60
+            done
+            echo "Maven Central serves ${pom}"
+          done
+
+      - name: Push the tag
+        if: steps.state.outputs.push-tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          echo "::add-mask::${auth}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
+            push --no-verify origin "refs/tags/${TAG}"
+
+      - name: Make sure the GitHub Release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)"
+
+          # The notes are the changelog's section for this version, up to the next section or the link definitions at
+          # the end of the file, and the coordinates of the published modules.
+          awk -v v="${VERSION}" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            /^## \[/ || /^\[[^]]+\]: / { if (on) exit }
+            on && (started || !/^$/) { started = 1; print }
+          ' CHANGELOG.md > release-notes.md
+          # The facts check required the section, so it is empty only when it has no text; the release is still made,
+          # with the coordinates as its notes, since the artifacts are on Maven Central already.
+          if [[ ! -s release-notes.md ]]; then
+            echo "::warning::The CHANGELOG.md section for ${VERSION} has no text; the notes hold only the coordinates."
+          fi
+          {
+            printf '\n### Maven Central\n\n```scala\n'
+            for module in scala scalatest munit; do
+              printf 'libraryDependencies += "io.github.frikit" %%%% "random-data-generator-%s" %% "%s" %% Test\n' "${module}" "${VERSION}"
+            done
+            printf '```\n'
+            if [[ -n "${previous}" ]]; then
+              printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "${GITHUB_REPOSITORY}" "${previous}" "${TAG}"
+            fi
+          } >> release-notes.md
+
+          # The artifacts are on Maven Central by now, so a passing failure of GitHub's API must not leave the version
+          # without its release page.
+          for attempt in 1 2 3; do
+            state="$(gh release view "${TAG}" --json isDraft --jq .isDraft 2>/dev/null || echo missing)"
+            case "${state}" in
+              false) echo "The GitHub Release ${TAG} exists."; exit 0 ;;
+              true) gh release delete "${TAG}" --yes || true ;;
+            esac
+            if gh release create "${TAG}" --verify-tag --title "Release ${TAG}" --notes-file release-notes.md; then
+              exit 0
+            fi
+            echo "Creating the release failed (attempt ${attempt} of 3)."
+            sleep 30
+          done
+          exit 1
