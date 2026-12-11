@@ -7,6 +7,9 @@ addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2")
 addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.4.4")
 addSbtPlugin("com.typesafe" % "sbt-mima-plugin" % "1.2.1")
 addSbtPlugin("com.github.sbt" % "sbt-header" % "5.11.0")
+// The release workflow's ci-release command: it signs with sbt-pgp and uploads with sbt's sonaRelease. It brings
+// sbt-dynver, whose version from git build.sbt replaces with the one from rdg.properties.
+addSbtPlugin("com.github.sbt" % "sbt-ci-release" % "1.12.1")
 
 // sbt compiles the Scala 2.12 compiler bridge of this meta-build from a sources jar that it resolves on its own,
 // outside every classpath. A hidden configuration resolves the same module, so that its jars are listed too.

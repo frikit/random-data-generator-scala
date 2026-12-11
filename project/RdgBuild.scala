@@ -17,6 +17,22 @@ object RdgBuild {
     names.map(name => name -> loaded.getProperty(name).trim).toMap
   }
 
+  /**
+   * The version of a release build, which the release workflow passes as the system property rdg.releaseVersion, or
+   * None for every other build. It must be the version that developmentVersion prepares (0.1.0 on 0.1.0-SNAPSHOT), so
+   * a release publishes the version that rdg.properties and the changelog name and no other.
+   */
+  def releaseVersion(facts: Map[String, String]): Option[String] =
+    sys.props.get("rdg.releaseVersion").map(_.trim).filter(_.nonEmpty).map { version =>
+      val development = facts.getOrElse("developmentVersion", "")
+      if (!development.endsWith("-SNAPSHOT") || version != development.stripSuffix("-SNAPSHOT"))
+        sys.error(
+          s"rdg.releaseVersion $version is not the version that developmentVersion $development prepares " +
+            "(rdg.properties, docs/release-runbook.md)."
+        )
+      version
+    }
+
   /** The repository of this build's own that install_core.sh fills; the only place the development core comes from. */
   def localRepository(root: File): File = new File(root, ".rdg-local-repo")
 
