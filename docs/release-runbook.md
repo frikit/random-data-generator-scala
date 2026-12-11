@@ -120,8 +120,9 @@ serves the version, and before it publishes it finds out what is already release
 
 - **It failed before "Publish to Maven Central" started uploading,** in the facts, the secrets, a CI job or the
   build: nothing is published. Fix the cause on `main` and start a new run.
-- **It failed in or after the upload.** Look at the deployment at <https://central.sonatype.com> → "Deployments".
-  If it failed validation, nothing is published: fix the cause (often the public key missing from the keyserver)
+- **It failed in or after the upload.** Look at the deployment at <https://central.sonatype.com> → "Deployments",
+  named `io.github.frikit:random-data-generator-scala-build:<version>:` and a random suffix, after the build's root
+  project, which uploads the bundle of all three modules. If it failed validation, nothing is published: fix the cause (often the public key missing from the keyserver)
   and start a new run. If it is publishing or published, wait until Maven Central serves the POM, then re-run the
   failed run ("Re-run all jobs"): it tags the run's commit, pushes the tag and creates the release without
   publishing again. A re-run before Maven Central serves the version uploads it again, so wait.
