@@ -17,11 +17,12 @@ object app extends ScalaModule {
     sys.props.get("rdg.version").orElse(Task.env.get("RDG_VERSION")).getOrElse("0.1.0-SNAPSHOT")
   }
   def rdgCoreVersion = Task.Input {
-    sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("0.1.0-dev.8b5f659f4bf7")
+    sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("0.1.0")
   }
 
-  // Core and the modules come from the repository's own Maven repository, everything else from Maven Central;
-  // neither Maven local nor Ivy local takes part. -Drdg.local.repo / RDG_LOCAL_REPO names another directory.
+  // The modules, and a development build of core, come from the repository's own Maven repository, everything else,
+  // a core release included, from Maven Central; neither Maven local nor Ivy local takes part. -Drdg.local.repo /
+  // RDG_LOCAL_REPO names another directory.
   def localRepository = Task.Input {
     val directory = sys.props
       .get("rdg.local.repo")

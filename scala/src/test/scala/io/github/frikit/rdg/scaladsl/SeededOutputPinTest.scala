@@ -7,7 +7,7 @@
 package io.github.frikit.rdg.scaladsl
 
 /**
- * Pins the values that two seeds give, against the pinned core (coreRevision in rdg.properties). A change of these
+ * Pins the values that two seeds give, against the pinned core (coreVersion in rdg.properties). A change of these
  * values is a change of seeded output: a finding, never a test to update (docs/development/determinism-and-compatibility.md).
  */
 class SeededOutputPinTest extends munit.FunSuite {

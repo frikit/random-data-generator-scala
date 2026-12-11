@@ -35,7 +35,7 @@ that JDK. CI does that on Java 17, 21 and 25; locally the gate uses the JDK that
 
 ## Tests and the pinned core
 
-Every test runs against core at `coreRevision` (`rdg.properties`). After you move the pin, as
+Every test runs against core at `coreVersion` (`rdg.properties`). After you move the pin, as
 [moving the pinned core](dependency-reproducibility.md#moving-the-pinned-core) describes, run the full gate and read
 each failure against core's changelog:
 

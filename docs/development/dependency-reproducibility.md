@@ -1,8 +1,8 @@
 # Dependency reproducibility
 
 The build pins every dependency and plugin to an exact version, GitHub Actions to a commit SHA and the Mill launcher
-of CI to a SHA-256. `dependency-checksums.txt` holds the SHA-256 of every jar the build resolves, with one exception:
-the development builds of random-data-generator-core, which are built locally from a pinned commit.
+of CI to a SHA-256. `dependency-checksums.txt` holds the SHA-256 of every jar the build resolves, the random-data-generator-core release
+included, with one exception: a development build of core, which is built locally from a pinned commit.
 
 ## Repository policy
 
@@ -27,13 +27,15 @@ defaults, Ivy local and Maven Central. They are consumer simulations and have no
 
 ## Moving the pinned core
 
-`coreRevision` is the full SHA of a commit on core's `main`, and `coreVersion` is `0.1.0-dev.` followed by its first
-12 characters; the java and kotlin repositories pin the same core. `scripts/install_core.sh` builds that commit with
-core's own build and verification metadata, from the sibling checkout `../random-data-generator-core` (or
+`coreVersion` is the core version that these modules build against, and `coreRevision` the full SHA of a commit on
+core's `main`; the java and kotlin repositories pin the same core. A core release, such as `0.1.0`, comes from Maven
+Central: `coreRevision` names the commit that it holds, `install_core.sh` does nothing, and the core jar is verified
+like any other. A development build is `0.1.0-dev.` followed by the first 12 characters of `coreRevision`:
+`scripts/install_core.sh` builds that commit with core's own build and verification metadata, from the sibling checkout `../random-data-generator-core` (or
 `RDG_CORE_DIR`) when it has the commit and from GitHub otherwise, publishes it into `.rdg-local-repo/` with Gradle's
 `publishToMavenLocal -Dmaven.repo.local=.rdg-local-repo`, and writes a marker next to the jar with the commit and the
 jar's SHA-256. At every load, `project/RdgBuild.scala` (`Global / onLoad` in `build.sbt`) refuses a core whose
-version, marker or digest does not match. To move the pin, in one pull request:
+version, marker or digest does not match. To move the pin to a development build, in one pull request:
 
 1. Land the core change on core's `main` on GitHub first. With a sibling checkout the script checks the sibling's own
    `main`, but CI clones GitHub, so an unpushed commit passes locally and fails in CI.
@@ -47,8 +49,10 @@ version, marker or digest does not match. To move the pin, in one pull request:
    [testing](testing.md#tests-and-the-pinned-core) describes.
 6. Add a `CHANGELOG.md` entry when users can notice the new core.
 
-When core is on Maven Central, `coreVersion` becomes that release: the build takes core from Maven Central,
-`install_core.sh` does nothing, and the core jar is verified like any other.
+To move to a core release, set `coreVersion` to it, leaving `coreRevision` at a commit that the release holds, and
+set the examples' default as in step 3. Check the downloaded core jar with
+`gh attestation verify --repo frikit/random-data-generator-core <jar>`, record it with
+`./scripts/verify_dependency_checksums.sh --write` as below, and follow steps 5 and 6.
 
 ## The dependency checksums
 

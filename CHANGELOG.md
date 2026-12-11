@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
 
 - `io.github.frikit:random-data-generator-scala_3`, a new module: the session type `Rdg` (`Rdg(config)`,
@@ -53,8 +55,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   name; a test whose `afterEach` fails after it passed is reported, also under a test transform of the suite itself,
   and one that an assumption skips is not. Like the ScalaTest module it has its own seed contract and calls only
   the public `Rdg`.
-- The modules build against random-data-generator-core at commit `8b5f659f4bf7` (`0.1.0-dev.8b5f659f4bf7`), whose
-  changes are in the [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
+- The modules build against, and their POMs depend on, `io.github.frikit:random-data-generator-core:0.1.0` from
+  Maven Central, whose changes are in the
+  [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md).
   kRandom, which random-data-generator continues, had no Scala module, so these modules have no predecessor.
 - The modules are compiled with Scala 3.3.9, the 3.3 LTS line, and depend on its `scala3-library_3`.
 
@@ -71,8 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   null message no longer names
   `objectNullProbability` among its causes.
 - The first release is 0.1.0, not 1.0.0: [VERSIONING.md](VERSIONING.md) describes what a 0.x release promises. The
-  development line is `0.1.0-SNAPSHOT`, and the pinned core is built as `0.1.0-dev.8b5f659f4bf7`, from the same
-  commit, instead of `1.0.0-dev.8b5f659f4bf7`.
+  development line is `0.1.0-SNAPSHOT`.
 - The public API check (`mimaReportBinaryIssues`) accepts the breaks that a major `N.0.0-SNAPSHOT` development line
   lists in `<module>/api/accepted-breaks-N.0.txt`, and before 1.0.0 those that a `0.N.0-SNAPSHOT` line lists in
   `<module>/api/accepted-breaks-0.N.txt`, one per line as the check prints it, so a 0.2.0 or a 2.0.0 release can make
@@ -87,4 +89,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   core among other facts, and every CI job. `sbt -Drdg.releaseVersion=<version>` is the release build that it runs;
   every other build keeps `developmentVersion` and publishes into `.rdg-local-repo/` as before.
 
-[Unreleased]: https://github.com/frikit/random-data-generator-scala/commits/main
+[Unreleased]: https://github.com/frikit/random-data-generator-scala/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/frikit/random-data-generator-scala/releases/tag/v0.1.0
