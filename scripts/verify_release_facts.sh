@@ -55,7 +55,7 @@ elif [[ ! "${CORE_VERSION}" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*
 else
     CORE_JAR="https/repo1.maven.org/maven2/io/github/frikit/random-data-generator-core/${CORE_VERSION}/random-data-generator-core-${CORE_VERSION}.jar"
     grep -Eq "^[0-9a-f]{64}  ${CORE_JAR//./\\.}$" "${CHECKSUMS}" ||
-        problem "dependency-checksums.txt does not verify ${CORE_JAR}: run scripts/verify_dependency_checksums.sh --write after moving coreVersion and review the core jar"
+        problem "dependency-checksums.txt does not verify ${CORE_JAR}: run scripts/verify_dependency_checksums.sh --write after moving coreVersion, and check the core jar's digest"
 fi
 
 if grep -Eq "^## \[${VERSION//./\\.}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" "${CHANGELOG}"; then

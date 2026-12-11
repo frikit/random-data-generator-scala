@@ -267,9 +267,10 @@ jobs:
             /^## \[/ || /^\[[^]]+\]: / { if (on) exit }
             on && (started || !/^$/) { started = 1; print }
           ' CHANGELOG.md > release-notes.md
+          # The facts check required the section, so it is empty only when it has no text; the release is still made,
+          # with the coordinates as its notes, since the artifacts are on Maven Central already.
           if [[ ! -s release-notes.md ]]; then
-            echo "::error::CHANGELOG.md has no section for ${VERSION}."
-            exit 1
+            echo "::warning::The CHANGELOG.md section for ${VERSION} has no text; the notes hold only the coordinates."
           fi
           {
             printf '\n### Maven Central\n\n```scala\n'
