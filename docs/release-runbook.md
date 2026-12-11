@@ -68,7 +68,7 @@ listing every problem, unless:
 
 ## Cutting a release
 
-1. **Decide the version,** as [VERSIONING.md](../VERSIONING.md) defines it. The first release is `0.1.0`. Before
+1. **Decide the version,** as [VERSIONING.md](../VERSIONING.md) defines it. The first release was `0.1.0`. Before
    1.0.0, a minor release, such as `0.2.0`, for new features and for removed or incompatibly changed public API or
    changed seeded output, and a patch release, such as `0.1.1`, for fixes only; from 1.0.0, SemVer. Every release
    needs a passing `sbt mimaReportBinaryIssues`, which lets a major release, or before 1.0.0 a minor one, break only

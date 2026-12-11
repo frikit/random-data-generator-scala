@@ -33,19 +33,18 @@ These modules are new: kRandom, which random-data-generator continues, had no Sc
 
 ## Current status
 
-- No version is released yet; the first release will be `0.1.0`. Until then the API and seeded output may change;
-  current repository development line: `0.1.0-SNAPSHOT`.
+- The latest released version is `0.1.0`; current repository development line: `0.2.0-SNAPSHOT`.
 - Every published module is compiled with Scala 3.3 (the LTS line) for Java 17 (`-release 17`) and runs on Java 17
   or later; building the repository needs JDK 21 or later.
 - The modules build against the random-data-generator-core release on Maven Central that `coreVersion` in
   [rdg.properties](rdg.properties) names, and their POMs depend on it.
 - CI runs the tests on Java 17, Java 21 and Java 25, and the sbt and Mill examples.
-- Nothing is published to Maven Central yet. The owner releases by hand with the release workflow, which publishes
-  the three modules through the Central Portal ([release runbook](docs/release-runbook.md)).
+- Published to Maven Central under `io.github.frikit`. The owner releases by hand with the release workflow, which
+  publishes the three modules through the Central Portal ([release runbook](docs/release-runbook.md)).
 
 ## Install
 
-Module coordinates (group `io.github.frikit`) of the coming first release:
+Module coordinates (group `io.github.frikit`):
 
 | Artifact | Java module name |
 |:---|:---|
@@ -266,7 +265,7 @@ module's coverage floor, and the dependency checksums. See [CONTRIBUTING.md](CON
 
 ## Versioning
 
-These modules version on their own, and the first release is 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may
+These modules version on their own, and the first release was 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may
 remove or change public API incompatibly and may change seeded output; the changelog lists each such change. A patch
 release, such as 0.1.1, only fixes bugs. From 1.0.0 they follow Semantic Versioning: only a major release removes or
 breaks public API, and minor and patch releases keep seeded output the same unless a fix restores a documented
