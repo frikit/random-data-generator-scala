@@ -1,9 +1,9 @@
 name: release-maven-central
 
 # Publishes random-data-generator-scala_3, -scalatest_3 and -munit_3 at the version given to the Central Portal with
-# sbt-ci-release, tags the commit v<version> and creates its GitHub Release, whose notes are the version's section of
-# CHANGELOG.md. It runs only by hand, on main, and only after the release facts, the publishing secrets and every CI
-# job have passed (docs/release-runbook.md).
+# sbt-ci-release, attests the build provenance of their jars and POMs, tags the commit v<version> and creates its
+# GitHub Release, whose notes are the version's section of CHANGELOG.md. It runs only by hand, on main, and only after
+# the release facts, the publishing secrets and every CI job have passed (docs/release-runbook.md).
 #
 # The four secrets carry the same names, and the same values, as in the other repositories of the family.
 on:
@@ -81,6 +81,8 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: write # to push the tag and create the GitHub Release
+      id-token: write # for the signing certificate of the provenance attestation
+      attestations: write # to store the provenance attestation
     env:
       VERSION: ${{ inputs.version }}
       TAG: v${{ inputs.version }}
@@ -200,20 +202,20 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             tag -a "${TAG}" -m "Release ${TAG}"
 
-      # -Drdg.releaseVersion sets the version of every module and publishes into sbt's local staging directory
-      # (build.sbt); the build refuses a version that developmentVersion does not prepare. sbt-ci-release publishes a
-      # stable release only when GITHUB_REF names a tag, and the runner sets it to the branch, so the sbt process is
-      # handed the tag made above. ci-release runs clean, +publishSigned and then CI_SONATYPE_RELEASE: sonaRelease
-      # uploads the bundle as an AUTOMATIC deployment and waits until the Central Portal has published it. The plugin
-      # exits 0 when it decides to publish nothing; that is an error here.
-      - name: Publish to Maven Central
+      # -Drdg.releaseVersion sets the version of every module and publishes into sbt's local staging directory,
+      # target/sona-staging (build.sbt); the build refuses a version that developmentVersion does not prepare.
+      # sbt-ci-release publishes a stable release only when GITHUB_REF names a tag, and the runner sets it to the
+      # branch, so the sbt process is handed the tag made above. ci-release runs clean, +publishSigned and then
+      # CI_SONATYPE_RELEASE, which here only prints the version: the upload is a step of its own, after the
+      # attestation, so nothing reaches Maven Central without one. The plugin exits 0 when it decides to publish
+      # nothing; that is an error here. The step then requires each module's jar, sources jar, Scaladoc jar and POM,
+      # each with its signature, and no other jar or POM.
+      - name: Sign the release into the staging directory
         if: steps.state.outputs.publish == 'true'
         env:
-          SONATYPE_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
-          SONATYPE_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
           PGP_PASSPHRASE: ${{ secrets.GPG_SIGNING_PASSWORD }}
           # PGP_SECRET comes from the step that converts the signing key, through GITHUB_ENV.
-          CI_SONATYPE_RELEASE: sonaRelease
+          CI_SONATYPE_RELEASE: version
         run: |
           set -euo pipefail
           GITHUB_REF="refs/tags/${TAG}" sbt -batch -Dsbt.supershell=false -Drdg.releaseVersion="${VERSION}" ci-release \
@@ -222,6 +224,45 @@ jobs:
             echo "::error::sbt ci-release decided not to publish; its reason is in the output above."
             exit 1
           fi
+          expected=()
+          for module in scala scalatest munit; do
+            artifact="random-data-generator-${module}_3"
+            for suffix in .jar -sources.jar -javadoc.jar .pom; do
+              file="target/sona-staging/io/github/frikit/${artifact}/${VERSION}/${artifact}-${VERSION}${suffix}"
+              expected+=("${file}")
+              if [[ ! -f "${file}" || ! -f "${file}.asc" ]]; then
+                echo "::error::The staging directory has no ${file} with its signature."
+                exit 1
+              fi
+            done
+          done
+          staged="$(find target/sona-staging -type f \( -name '*.jar' -o -name '*.pom' \) | sort)"
+          if [[ "${staged}" != "$(printf '%s\n' "${expected[@]}" | sort)" ]]; then
+            echo "::error::The staging directory holds other jars or POMs than the three modules':"
+            echo "${staged}"
+            exit 1
+          fi
+          echo "Signed into target/sona-staging:"
+          echo "${staged}"
+
+      # The jars and POMs that the next step uploads, and the release attaches, as built by this run. A run that
+      # does not publish builds nothing and attests nothing.
+      - name: Attest the build provenance of the jars and POMs
+        if: steps.state.outputs.publish == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            target/sona-staging/io/github/frikit/*/*/*.jar
+            target/sona-staging/io/github/frikit/*/*/*.pom
+
+      # sonaRelease zips target/sona-staging, the files signed and attested above, uploads the bundle as an AUTOMATIC
+      # deployment and waits until the Central Portal has published it. It neither builds nor signs.
+      - name: Publish to Maven Central
+        if: steps.state.outputs.publish == 'true'
+        env:
+          SONATYPE_USERNAME: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
+        run: sbt -batch -Dsbt.supershell=false -Drdg.releaseVersion="${VERSION}" sonaRelease
 
       - name: Await Maven Central
         if: steps.state.outputs.publish == 'true'
@@ -253,12 +294,20 @@ jobs:
           git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
             push --no-verify origin "refs/tags/${TAG}"
 
+      # A run that published attaches the jars and POMs that it attested. A run that did not publish has built
+      # nothing, so it creates the release without files; the jars on Maven Central still verify against the
+      # attestation of the run that published them.
       - name: Make sure the GitHub Release exists
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISHED: ${{ steps.state.outputs.publish }}
         run: |
           set -euo pipefail
           previous="$(git describe --tags --abbrev=0 --match 'v*' "${TAG}^" 2>/dev/null || true)"
+          assets=()
+          if [[ "${PUBLISHED}" == true ]]; then
+            mapfile -t assets < <(find target/sona-staging -type f \( -name '*.jar' -o -name '*.pom' \) | sort)
+          fi
 
           # The notes are the changelog's section for this version, up to the next section or the link definitions at
           # the end of the file, and the coordinates of the published modules.
@@ -291,7 +340,7 @@ jobs:
               false) echo "The GitHub Release ${TAG} exists."; exit 0 ;;
               true) gh release delete "${TAG}" --yes || true ;;
             esac
-            if gh release create "${TAG}" --verify-tag --title "Release ${TAG}" --notes-file release-notes.md; then
+            if gh release create "${TAG}" --verify-tag --title "Release ${TAG}" --notes-file release-notes.md "${assets[@]}"; then
               exit 0
             fi
             echo "Creating the release failed (attempt ${attempt} of 3)."
