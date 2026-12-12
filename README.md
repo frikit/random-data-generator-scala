@@ -33,7 +33,7 @@ These modules are new: kRandom, which random-data-generator continues, had no Sc
 
 ## Current status
 
-- The latest released version is `0.1.0`; current repository development line: `0.2.0-SNAPSHOT`.
+- The latest released version is `0.2.0`; current repository development line: `0.3.0-SNAPSHOT`.
 - Every published module is compiled with Scala 3.3 (the LTS line) for Java 17 (`-release 17`) and runs on Java 17
   or later; building the repository needs JDK 21 or later.
 - The modules build against the random-data-generator-core release on Maven Central that `coreVersion` in
@@ -51,15 +51,15 @@ Module coordinates (group `io.github.frikit`):
 
 | Artifact | Java module name |
 |:---|:---|
-| `io.github.frikit:random-data-generator-scala_3:0.1.0` | `io.github.frikit.rdg.scala` (automatic module) |
-| `io.github.frikit:random-data-generator-scalatest_3:0.1.0` | `io.github.frikit.rdg.scalatest` (automatic module) |
-| `io.github.frikit:random-data-generator-munit_3:0.1.0` | `io.github.frikit.rdg.munit` (automatic module) |
+| `io.github.frikit:random-data-generator-scala_3:0.2.0` | `io.github.frikit.rdg.scala` (automatic module) |
+| `io.github.frikit:random-data-generator-scalatest_3:0.2.0` | `io.github.frikit.rdg.scalatest` (automatic module) |
+| `io.github.frikit:random-data-generator-munit_3:0.2.0` | `io.github.frikit.rdg.munit` (automatic module) |
 
 ```scala
 libraryDependencies ++= Seq(
-  "io.github.frikit" %% "random-data-generator-scala" % "0.1.0" % Test,
-  "io.github.frikit" %% "random-data-generator-scalatest" % "0.1.0" % Test, // or:
-  "io.github.frikit" %% "random-data-generator-munit" % "0.1.0" % Test
+  "io.github.frikit" %% "random-data-generator-scala" % "0.2.0" % Test,
+  "io.github.frikit" %% "random-data-generator-scalatest" % "0.2.0" % Test, // or:
+  "io.github.frikit" %% "random-data-generator-munit" % "0.2.0" % Test
 )
 ```
 
