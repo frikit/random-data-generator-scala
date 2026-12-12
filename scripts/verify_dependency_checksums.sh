@@ -52,7 +52,7 @@ python3 -I - "$mode" "$list" "$build_listing" "$meta_listing" <<'PYTHON'
 import hashlib, pathlib, re, sys
 
 mode, list_path, *listings = sys.argv[1:]
-development_core = re.compile(r"random-data-generator-core-0\.1\.0-dev\.[0-9a-f]{12}\.jar$")
+development_core = re.compile(r"random-data-generator-core-[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9a-f]{12}\.jar$")
 
 
 def key(path):

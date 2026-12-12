@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Installs random-data-generator-core at coreRevision (rdg.properties) as coreVersion, the development version
-# 0.1.0-dev.<first 12 characters of coreRevision>, into .rdg-local-repo/ at the repository root: a Maven repository
-# of this repository's own, the only place sbt takes a development core from (project/RdgBuild.scala). When
-# coreVersion is a core release, which sbt takes from Maven Central, it does nothing. It never writes to ~/.m2. It builds a fresh clone of that commit: the sibling checkout
+# Installs random-data-generator-core at coreRevision (rdg.properties) as coreVersion, when coreVersion is a
+# development build, such as 0.2.0-dev.<first 12 characters of coreRevision>, into .rdg-local-repo/ at the repository
+# root: a Maven repository of this repository's own, the only place sbt takes a development core from
+# (project/RdgBuild.scala). When coreVersion is a core release, which sbt takes from Maven Central, it does nothing.
+# It never writes to ~/.m2. It builds a fresh clone of that commit: the sibling checkout
 # ${RDG_CORE_DIR:-../random-data-generator-core} when it has the commit, else GitHub. The checkout itself is never
 # touched. Core's own build and verification metadata produce the jar.
 #
@@ -28,8 +29,8 @@ if [[ ! "$core_revision" =~ ^[0-9a-f]{40}$ ]]; then
   echo "coreRevision in rdg.properties must be a full 40-character commit SHA, not '$core_revision'." >&2
   exit 1
 fi
-if [[ "$core_version" != "0.1.0-dev.${core_revision:0:12}" ]]; then
-  echo "coreVersion $core_version must be 0.1.0-dev.${core_revision:0:12}, named after coreRevision." >&2
+if [[ ! "$core_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.${core_revision:0:12}$ ]]; then
+  echo "coreVersion $core_version must be <X.Y.Z>-dev.${core_revision:0:12}, with X.Y.Z the next core release, named after coreRevision." >&2
   exit 1
 fi
 
