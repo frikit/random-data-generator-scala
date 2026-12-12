@@ -3,8 +3,9 @@
 How `random-data-generator-scala_3`, `random-data-generator-scalatest_3` and `random-data-generator-munit_3` are
 published to Maven Central through the Central Portal (<https://central.sonatype.com>). The release workflow,
 `.github/workflows/release-maven-central.yml`, runs only when the owner starts it by hand, on `main`, with the version
-to release. It publishes the three modules at that version with sbt-ci-release, tags the commit `v<version>` once
-Maven Central serves them, and creates the GitHub Release, whose notes are the version's section of the changelog.
+to release. It publishes the three modules at that version with sbt-ci-release, attests the build provenance of their
+jars and POMs, tags the commit `v<version>` once Maven Central serves them, and creates the GitHub Release, whose notes
+are the version's section of the changelog.
 
 ## One-time setup
 
@@ -43,14 +44,33 @@ sets both from `rdg.properties` instead.
 The workflow runs sbt-ci-release's `ci-release` command in a release build. It imports the signing key into gpg, and
 publishes a stable release only when `GITHUB_REF` names a tag, so the workflow hands it the tag that it made on the
 runner. It then runs `clean`, `+publishSigned`, which writes each module's jar, sources jar, Scaladoc jar and POM, each
-with its `.asc` signature, into the staging directory, and `sonaRelease`, which uploads them as one bundle, an
-AUTOMATIC deployment, and waits until the Central Portal has published it. With `sonaUpload` instead
-(`CI_SONATYPE_RELEASE` in the workflow), the deployment would wait for a manual "Publish" in the Portal. The plugin
-exits successfully when it decides to publish nothing ("doing nothing"); the workflow fails then.
+with its `.asc` signature, into the staging directory, and `CI_SONATYPE_RELEASE`, which the workflow sets to `version`
+so that it uploads nothing. The plugin exits successfully when it decides to publish nothing ("doing nothing"); the
+workflow fails then, and also when the staging directory lacks one of those twelve files or its signature, or holds
+another jar or POM.
+
+`actions/attest` then attests the build provenance of the twelve jars and POMs: a signed statement that this workflow
+built those files from the release commit. Only after that does a second sbt process run `sonaRelease`, which zips the
+staging directory, uploads it as one bundle, an AUTOMATIC deployment, and waits until the Central Portal has published
+it; it neither builds nor signs. A failed attestation therefore leaves nothing on Maven Central. With `sonaUpload`
+instead of `sonaRelease`, the deployment would wait for a manual "Publish" in the Portal.
 
 The POMs carry the licence, SCM, developers and description that `build.sbt` sets, name no repository, and depend on
-`random-data-generator-core` at `coreVersion`. No SBOM is attached: the Gradle repositories attach CycloneDX SBOMs, and
-an sbt counterpart is a separate decision.
+`random-data-generator-core` at `coreVersion`. The GitHub Release of a run that published has the attested jars and
+POMs attached. No SBOM is attached: the Gradle repositories attach CycloneDX SBOMs, and an sbt counterpart is a
+separate decision.
+
+## Verifying a release
+
+For releases after 0.1.0, a jar or POM from Maven Central or from the GitHub Release verifies with
+
+```bash
+gh attestation verify --repo frikit/random-data-generator-scala <jar>
+```
+
+0.1.0 was released before the workflow attested anything, so check its files by their signature instead:
+`gpg --verify <jar>.asc <jar>` with the key `B6DBA677F8ECC7721326BB780660B893265D5AF4`, and the `.sha1` or `.md5`
+checksums that Maven Central serves next to each file.
 
 ## Release facts
 
@@ -95,9 +115,10 @@ listing every problem, unless:
      formatting, documentation, compilation and public API checks, the self-test of the API check, the dependency
      checksums and the examples.
    - "Publish to Maven Central" finds out what is already released (see [Recovery](#recovery)), converts the signing
-     key, verifies the dependency checksums on its runner, tags the commit on the runner, runs `ci-release`, waits up
-     to 30 minutes until Maven Central serves the POM of each module, pushes the tag, and creates the GitHub Release
-     with the changelog section and the sbt coordinates as notes.
+     key, verifies the dependency checksums on its runner, tags the commit on the runner, signs the modules into the
+     staging directory with `ci-release`, attests their jars and POMs, uploads them with `sonaRelease`, waits up to
+     30 minutes until Maven Central serves the POM of each module, pushes the tag, and creates the GitHub Release
+     with the changelog section and the sbt coordinates as notes and the attested jars and POMs attached.
 7. **Close out.** Once Maven Central serves `<version>`, land a commit that sets `latestGaVersion` and
    `apiBaselineVersion` to it, moves `developmentVersion` on (for example to `0.1.1-SNAPSHOT`) together with the
    examples' default, deletes every accepted-breaks file, updates the sentences that say what is released, which
@@ -120,14 +141,18 @@ serves the version, and before it publishes it finds out what is already release
 | no | any | Stops: a tag without the version on Maven Central was not made by the workflow |
 | any | at another commit | Stops |
 
-- **It failed before "Publish to Maven Central" started uploading,** in the facts, the secrets, a CI job or the
-  build: nothing is published. Fix the cause on `main` and start a new run.
+- **It failed before the "Publish to Maven Central" step started uploading,** in the facts, the secrets, a CI job,
+  the build, the signing or the attestation: nothing is published. Fix the cause on `main` and start a new run.
 - **It failed in or after the upload.** Look at the deployment at <https://central.sonatype.com> → "Deployments",
   named `io.github.frikit:random-data-generator-scala-build:<version>:` and a random suffix, after the build's root
   project, which uploads the bundle of all three modules. If it failed validation, nothing is published: fix the cause (often the public key missing from the keyserver)
   and start a new run. If it is publishing or published, wait until Maven Central serves the POM, then re-run the
   failed run ("Re-run all jobs"): it tags the run's commit, pushes the tag and creates the release without
   publishing again. A re-run before Maven Central serves the version uploads it again, so wait.
+- **A run that did not publish builds and attests nothing.** The re-run above, and a run that only makes sure the
+  GitHub Release exists, create the release without files. The attestation that the publishing run made still
+  covers the files on Maven Central; attach them to the release by hand if wanted, after
+  `gh attestation verify --repo frikit/random-data-generator-scala <file>` passes for each.
 - **The GitHub Release is missing although the tag exists:** start a new run with the same version on the tagged
   commit, or create it by hand with `gh release create v<version> --verify-tag`.
 - **GitHub no longer offers the re-run** (runs can be re-run for 30 days) and the tag is missing: tag the commit that

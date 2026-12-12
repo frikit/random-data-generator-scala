@@ -2,6 +2,7 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.regex.Pattern
 
 /** The facts in rdg.properties, and the check that the pinned development core is the one install_core.sh built. */
 object RdgBuild {
@@ -38,16 +39,20 @@ object RdgBuild {
 
   /**
    * Why the build cannot use the pinned core, or None when it can: a development core must be named after
-   * coreRevision, and its marker must name that commit and the jar's SHA-256, so a jar installed some other way
-   * fails here. A released core comes from Maven Central and is not checked.
+   * coreRevision, as `<X.Y.Z>-dev.<the first 12 characters of coreRevision>` with X.Y.Z core's next release, and its
+   * marker must name that commit and the jar's SHA-256, so a jar installed some other way fails here. A released core
+   * comes from Maven Central and is not checked.
    */
   def coreProblem(root: File, facts: Map[String, String]): Option[String] = {
     val version = facts.getOrElse("coreVersion", "")
     val revision = facts.getOrElse("coreRevision", "")
+    // String.matches is anchored at both ends; the revision part is matched literally.
+    val developmentName = """[0-9]+\.[0-9]+\.[0-9]+-dev\.""" + Pattern.quote(revision.take(12))
     if (!version.contains("-dev.")) None
-    else if (version != s"0.1.0-dev.${revision.take(12)}")
+    else if (!version.matches(developmentName))
       Some(
-        s"coreVersion $version must be 0.1.0-dev.<the first 12 characters of coreRevision $revision> (rdg.properties)."
+        s"coreVersion $version must be <X.Y.Z>-dev.<the first 12 characters of coreRevision $revision>, with X.Y.Z " +
+          "the next core release (rdg.properties)."
       )
     else {
       val directory = new File(localRepository(root), s"io/github/frikit/random-data-generator-core/$version")

@@ -41,6 +41,9 @@ These modules are new: kRandom, which random-data-generator continues, had no Sc
 - CI runs the tests on Java 17, Java 21 and Java 25, and the sbt and Mill examples.
 - Published to Maven Central under `io.github.frikit`. The owner releases by hand with the release workflow, which
   publishes the three modules through the Central Portal ([release runbook](docs/release-runbook.md)).
+- For releases after 0.1.0, verify a downloaded jar with
+  `gh attestation verify --repo frikit/random-data-generator-scala <jar>`. 0.1.0 is checked by its GPG signature and
+  the checksums that Maven Central serves ([verifying a release](docs/release-runbook.md#verifying-a-release)).
 
 ## Install
 

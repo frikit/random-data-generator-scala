@@ -31,7 +31,9 @@ defaults, Ivy local and Maven Central. They are consumer simulations and have no
 `coreVersion` is the core version that these modules build against, and `coreRevision` the full SHA of a commit on
 core's `main`; the java and kotlin repositories pin the same core. A core release, such as `0.1.0`, comes from Maven
 Central: `coreRevision` names the commit that it holds, `install_core.sh` does nothing, and the core jar is verified
-like any other. A development build is `0.1.0-dev.` followed by the first 12 characters of `coreRevision`:
+like any other. A development build is `<X.Y.Z>-dev.` followed by the first 12 characters of `coreRevision`, such as
+`0.2.0-dev.<sha12>`, where `X.Y.Z` is core's next release: its development line without `-SNAPSHOT`, so the build
+sorts after the release before it. The checks accept any `X.Y.Z` of three numbers:
 `scripts/install_core.sh` builds that commit with core's own build and verification metadata, from the sibling checkout `../random-data-generator-core` (or
 `RDG_CORE_DIR`) when it has the commit and from GitHub otherwise, publishes it into `.rdg-local-repo/` with Gradle's
 `publishToMavenLocal -Dmaven.repo.local=.rdg-local-repo`, and writes a marker next to the jar with the commit and the
@@ -72,7 +74,7 @@ every jar of:
 
 Each jar is keyed by its path in the coursier cache (`https/repo1.maven.org/maven2/...`) or in sbt's boot directory
 (`sbt-boot/...`), so the list is the same on every machine and in CI, which starts each job with an empty cache. The
-development core is left out by its name and location (`random-data-generator-core-0.1.0-dev.<sha12>.jar` in
+development core is left out by its name and location (`random-data-generator-core-<X.Y.Z>-dev.<sha12>.jar` in
 `.rdg-local-repo/`); a released core is verified like any other jar. The script fails on a jar whose digest
 differs, a jar the list lacks, and an entry that is no longer resolved; a jar from anywhere else stops it too.
 

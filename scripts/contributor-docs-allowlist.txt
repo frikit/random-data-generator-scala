@@ -4,6 +4,10 @@
 name sbt-boot/
 # The GitHub action that installs the sbt runner in CI.
 name sbt/setup-sbt
+# The GitHub action that attests the release's jars and POMs.
+name actions/attest
+# The fingerprint of the key that signs the released files, for checking 0.1.0.
+name B6DBA677F8ECC7721326BB780660B893265D5AF4
 
 # The accepted-breaks files that the release runbook names as examples; scripts/verify_api_compatibility_check.sh
 # writes them in its temporary copy only.
