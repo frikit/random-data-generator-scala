@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
 ### Changed
 
+- Nothing in the modules that a user can notice: the public API, the seeded output and the published jars' code are
+  the same as in 0.1.0. Only the build checks, the documentation and the release workflow changed.
 - The modules build against, and their POMs depend on, `io.github.frikit:random-data-generator-core:0.2.0` from
   Maven Central. Core 0.2.0 changes nothing a user can notice, as the
   [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) says.
@@ -99,5 +103,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   core among other facts, and every CI job. `sbt -Drdg.releaseVersion=<version>` is the release build that it runs;
   every other build keeps `developmentVersion` and publishes into `.rdg-local-repo/` as before.
 
-[Unreleased]: https://github.com/frikit/random-data-generator-scala/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/frikit/random-data-generator-scala/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/frikit/random-data-generator-scala/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/frikit/random-data-generator-scala/releases/tag/v0.1.0
