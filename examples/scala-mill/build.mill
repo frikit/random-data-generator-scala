@@ -14,7 +14,7 @@ object app extends ScalaModule {
   // The versions under test: -Drdg.version / RDG_VERSION and -Drdg.core.version / RDG_CORE_VERSION. Inputs, so that
   // Mill reads them on every run instead of keeping the first run's value.
   def rdgVersion = Task.Input {
-    sys.props.get("rdg.version").orElse(Task.env.get("RDG_VERSION")).getOrElse("0.2.0-SNAPSHOT")
+    sys.props.get("rdg.version").orElse(Task.env.get("RDG_VERSION")).getOrElse("0.3.0-SNAPSHOT")
   }
   def rdgCoreVersion = Task.Input {
     sys.props.get("rdg.core.version").orElse(Task.env.get("RDG_CORE_VERSION")).getOrElse("0.2.0")

@@ -4,7 +4,7 @@ This folder contains test-based consumer builds of the three modules that this r
 `io.github.frikit:random-data-generator-scala_3`, `random-data-generator-scalatest_3` and
 `random-data-generator-munit_3`, with core.
 
-Default example version: `0.2.0-SNAPSHOT`
+Default example version: `0.3.0-SNAPSHOT`
 
 Each example names two versions, since core and these modules version on their own. It reads these modules, and a
 development build of core, from the repository's own Maven repository `.rdg-local-repo/`, and everything else, a core

@@ -45,8 +45,8 @@ replacement, and the [changelog](CHANGELOG.md) lists it. Before 1.0.0 a minor re
 lists the removal and what to move to. Only the latest release is maintained, and fixes are not backported to
 earlier ones.
 
-The latest stable release is `0.1.0`.
-The repository development line is `0.2.0-SNAPSHOT`.
+The latest stable release is `0.2.0`.
+The repository development line is `0.3.0-SNAPSHOT`.
 
 ## Determinism
 
