@@ -129,8 +129,8 @@ lazy val moduleSettings = bridgeSettings ++ Seq(
       s"io.github.frikit.rdg.${name.value.stripPrefix("random-data-generator-")}")
 )
 
-// scripts/verify_dependency_checksums.sh: every jar that any project resolved for any configuration, and the Scala
-// compiler and its bridge.
+// scripts/verify_dependency_checksums.sh: every jar that any project resolved for any configuration, the Scala
+// compiler and its bridge, and the released jars that the public API check compares with (apiBaselineVersion).
 lazy val rdgResolvedJars = taskKey[File]("Writes the path of every jar that the build resolved.")
 lazy val everyProject = ScopeFilter(inAnyProject)
 
@@ -153,7 +153,8 @@ lazy val root = (project in file("."))
     rdgResolvedJars := {
       val jars = update.all(everyProject).value.flatMap(_.allFiles) ++
         scalaInstance.all(everyProject).value.flatMap(_.allJars) ++
-        scalaCompilerBridgeBinaryJar.all(everyProject).value.flatten
+        scalaCompilerBridgeBinaryJar.all(everyProject).value.flatten ++
+        mimaPreviousClassfiles.all(everyProject).value.flatMap(_.values)
       val listing = target.value / "rdg-resolved-jars.txt"
       IO.writeLines(listing, jars.filter(_.getName.endsWith(".jar")).map(_.getAbsolutePath).distinct.sorted)
       listing

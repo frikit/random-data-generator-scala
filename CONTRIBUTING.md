@@ -91,8 +91,8 @@ Maven Central against a recorded checksum.
 
 ## Maintenance tools
 
-- `scripts/install_core.sh` installs core at `coreRevision` into `.rdg-local-repo/`; `RDG_CORE_DIR` names another
-  core checkout, and `RDG_CORE_REINSTALL=1` rebuilds it.
+- `scripts/install_core.sh` installs a development build of core at `coreRevision` into `.rdg-local-repo/`, and does
+  nothing for a core release; `RDG_CORE_DIR` names another core checkout, and `RDG_CORE_REINSTALL=1` rebuilds it.
 - `scripts/verify_dependency_checksums.sh --write` records the jars after a reviewed dependency update.
 - `scripts/verify_examples_local.sh` publishes the modules into `.rdg-local-repo/` and runs the examples;
   `RDG_REQUIRE_MILL=true` makes a missing `mill` an error instead of a skipped example.

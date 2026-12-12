@@ -33,19 +33,18 @@ These modules are new: kRandom, which random-data-generator continues, had no Sc
 
 ## Current status
 
-- No version is released yet; the first release will be `0.1.0`. Until then the API and seeded output may change;
-  current repository development line: `0.1.0-SNAPSHOT`.
+- The latest released version is `0.1.0`; current repository development line: `0.2.0-SNAPSHOT`.
 - Every published module is compiled with Scala 3.3 (the LTS line) for Java 17 (`-release 17`) and runs on Java 17
   or later; building the repository needs JDK 21 or later.
 - The modules build against the random-data-generator-core release on Maven Central that `coreVersion` in
   [rdg.properties](rdg.properties) names, and their POMs depend on it.
 - CI runs the tests on Java 17, Java 21 and Java 25, and the sbt and Mill examples.
-- Nothing is published to Maven Central yet. The owner releases by hand with the release workflow, which publishes
-  the three modules through the Central Portal ([release runbook](docs/release-runbook.md)).
+- Published to Maven Central under `io.github.frikit`. The owner releases by hand with the release workflow, which
+  publishes the three modules through the Central Portal ([release runbook](docs/release-runbook.md)).
 
 ## Install
 
-Module coordinates (group `io.github.frikit`) of the coming first release:
+Module coordinates (group `io.github.frikit`):
 
 | Artifact | Java module name |
 |:---|:---|
@@ -253,20 +252,22 @@ These shapes fail with a message that names the limit and the way out, unless th
 Ensure `java -version` reports Java 21+ before running the local checks.
 
 ```bash
-./scripts/install_core.sh          # core at coreRevision, into .rdg-local-repo/
+./scripts/install_core.sh          # a development core into .rdg-local-repo/; no-op for a release
 ./scripts/pre_commit_check.sh      # the full gate; it runs install_core.sh too
 ./scripts/verify_examples_local.sh # the sbt and Mill examples against the locally published modules
 ```
 
-`install_core.sh` builds core from the sibling checkout `../random-data-generator-core` when it has the commit, and
-from GitHub otherwise; it never changes that checkout and never writes to `~/.m2`. `pre_commit_check.sh` runs
+The build takes the core release that `coreVersion` names from Maven Central, and `install_core.sh` does nothing.
+When `coreVersion` is a development build, `install_core.sh` builds core from the sibling checkout
+`../random-data-generator-core` when it has the commit, and from GitHub otherwise; it never changes that checkout and
+never writes to `~/.m2`. `pre_commit_check.sh` runs
 formatting and license headers, link and documentation-fact checks, compilation, the MiMa check and its self-test, tests with each
 module's coverage floor, and the dependency checksums. See [CONTRIBUTING.md](CONTRIBUTING.md) and
 [AGENTS.md](AGENTS.md).
 
 ## Versioning
 
-These modules version on their own, and the first release is 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may
+These modules version on their own, and the first release was 0.1.0. Before 1.0.0, a minor release, such as 0.2.0, may
 remove or change public API incompatibly and may change seeded output; the changelog lists each such change. A patch
 release, such as 0.1.1, only fixes bugs. From 1.0.0 they follow Semantic Versioning: only a major release removes or
 breaks public API, and minor and patch releases keep seeded output the same unless a fix restores a documented

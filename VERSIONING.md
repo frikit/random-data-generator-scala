@@ -2,7 +2,7 @@
 
 random-data-generator-scala publishes `io.github.frikit:random-data-generator-scala_3`,
 `io.github.frikit:random-data-generator-scalatest_3` and `io.github.frikit:random-data-generator-munit_3` with
-`MAJOR.MINOR.PATCH` version numbers. The first release is 0.1.0.
+`MAJOR.MINOR.PATCH` version numbers. The first release was 0.1.0.
 
 Before 1.0.0:
 
@@ -19,9 +19,9 @@ From 1.0.0, these modules follow [Semantic Versioning](https://semver.org/spec/v
 - A **patch** release, such as 1.0.1, only fixes bugs.
 
 A promise below for a major line holds from 1.0.0; before 1.0.0 it holds for a `0.N` line, such as 0.1.0, 0.1.1 and
-the other 0.1 releases. Before the first release, the development line can still change in any commit. These modules
-version on their own, apart from [random-data-generator-core](https://github.com/frikit/random-data-generator-core):
-each release depends on the core version that its POM names.
+the other 0.1 releases. These modules version on their own, apart from
+[random-data-generator-core](https://github.com/frikit/random-data-generator-core): each release depends on the core
+version that its POM names.
 
 The public API is:
 
@@ -45,8 +45,8 @@ replacement, and the [changelog](CHANGELOG.md) lists it. Before 1.0.0 a minor re
 lists the removal and what to move to. Only the latest release is maintained, and fixes are not backported to
 earlier ones.
 
-No version is released yet; the first release will be `0.1.0`.
-The repository development line is `0.1.0-SNAPSHOT`.
+The latest stable release is `0.1.0`.
+The repository development line is `0.2.0-SNAPSHOT`.
 
 ## Determinism
 

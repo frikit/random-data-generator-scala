@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs random-data-generator-core at coreRevision (rdg.properties) as coreVersion, the development version
 # 0.1.0-dev.<first 12 characters of coreRevision>, into .rdg-local-repo/ at the repository root: a Maven repository
-# of this repository's own, which is the only place sbt takes core from until core is on Maven Central
-# (project/RdgBuild.scala). It never writes to ~/.m2. It builds a fresh clone of that commit: the sibling checkout
+# of this repository's own, the only place sbt takes a development core from (project/RdgBuild.scala). When
+# coreVersion is a core release, which sbt takes from Maven Central, it does nothing. It never writes to ~/.m2. It builds a fresh clone of that commit: the sibling checkout
 # ${RDG_CORE_DIR:-../random-data-generator-core} when it has the commit, else GitHub. The checkout itself is never
 # touched. Core's own build and verification metadata produce the jar.
 #

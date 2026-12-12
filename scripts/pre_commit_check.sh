@@ -59,11 +59,11 @@ else
     exit 1
 fi
 
-step "Install random-data-generator-core at coreRevision"
+step "Install random-data-generator-core when coreVersion is a development build"
 if "${REPO_ROOT}/scripts/install_core.sh"; then
-    ok "Core is the pinned coreRevision"
+    ok "Core is the version that coreVersion names"
 else
-    fail "Installing the pinned core failed"
+    fail "Installing the development core failed"
     exit 1
 fi
 

@@ -30,7 +30,8 @@ so `scalatest` is safe. No module has a `module-info`; `build.sbt` sets each jar
   MiMa against `apiBaselineVersion` (no comparison while it is empty), whose `mimaReportBinaryIssues` compares the
   breaks with the module's accepted-breaks file (`project/AcceptedBreaks.scala`).
 
-sbt takes dependencies from Maven Central and from `.rdg-local-repo/` only (`ThisBuild / externalResolvers`), and
+sbt takes dependencies from Maven Central and from `.rdg-local-repo/` only (`ThisBuild / externalResolvers`). Core
+is the release on Maven Central that `coreVersion` names; when `coreVersion` is a development build instead,
 `project/RdgBuild.scala` refuses at load a core that `scripts/install_core.sh` did not build; see
 [dependency reproducibility](dependency-reproducibility.md).
 
