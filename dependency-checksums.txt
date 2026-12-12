@@ -48,7 +48,7 @@ a26573c1fedb494d2ff06d28db852d316f4d6fc3b43ed2247afbacd743d9ae50  https/repo1.ma
 7197bfcfdeca859c2da2d775f322f98b9fd722cb992760a9678ba4c706eac982  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark-util-visitor/0.62.2/flexmark-util-visitor-0.62.2.jar
 36bb72a3b57a99ff751190cb538ad553499bd49bc24763c642d58c61e9d5b171  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark-util/0.62.2/flexmark-util-0.62.2.jar
 5ebc1707b86c22c70a0ef7c5b7b38a9361c80b89b6bfd0e17be39ab0ed3272a6  https/repo1.maven.org/maven2/com/vladsch/flexmark/flexmark/0.62.2/flexmark-0.62.2.jar
-5d1d2f0baacdf94dbec4180b64bdca80ecc0c4a23be133f4b95c8e3ac8f11b35  https/repo1.maven.org/maven2/io/github/frikit/random-data-generator-core/0.1.0/random-data-generator-core-0.1.0.jar
+acc2032ff1620b586ff985bcd9f50969bc09c2b4f809f385a237bc4875f71171  https/repo1.maven.org/maven2/io/github/frikit/random-data-generator-core/0.2.0/random-data-generator-core-0.2.0.jar
 793d04a7415f6618dc5d1b9b784d4a571f22253c494ac7b3292a7f29895259bf  https/repo1.maven.org/maven2/io/github/frikit/random-data-generator-munit_3/0.1.0/random-data-generator-munit_3-0.1.0.jar
 87a7abd0c9b20abd3f9c2ed69cfb6d53457ef8aea916767f9db72f2c1899f8ee  https/repo1.maven.org/maven2/io/github/frikit/random-data-generator-scala_3/0.1.0/random-data-generator-scala_3-0.1.0.jar
 03a005db3d142f961efb5d59cbbcfedc4cb0c0746d9a571b4ee7b14f53e50fc1  https/repo1.maven.org/maven2/io/github/frikit/random-data-generator-scalatest_3/0.1.0/random-data-generator-scalatest_3-0.1.0.jar

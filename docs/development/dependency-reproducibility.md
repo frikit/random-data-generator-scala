@@ -67,7 +67,8 @@ every jar of:
   version of `.scalafmt.conf`, which sbt-scalafmt downloads at run time outside every classpath;
 - each project's Scala instance and its compiler bridge;
 - each module's release at `apiBaselineVersion`, the jar that `mimaReportBinaryIssues` compares it with
-  (`mimaPreviousClassfiles`), which MiMa resolves outside `update`;
+  (`mimaPreviousClassfiles`), which MiMa resolves outside `update`, and without its dependencies, so a baseline that
+  depends on an older core brings no jar of its own;
 - the meta-build, after `reload plugins`: the plugins, their dependencies, sbt's own jars from its boot directory, and,
   in its hidden `rdg-bridge` configuration, the compiler-bridge sources (`scalaCompilerBridgeSource`) from which sbt
   compiles the meta-build's Scala 2.12 bridge, with their dependencies.

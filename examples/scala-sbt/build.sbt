@@ -6,7 +6,7 @@ ThisBuild / organization := "io.github.frikit.rdg.examples"
 // The versions under test: -Drdg.version / RDG_VERSION and -Drdg.core.version / RDG_CORE_VERSION.
 val rdgVersion = sys.props.getOrElse("rdg.version", sys.env.getOrElse("RDG_VERSION", "0.2.0-SNAPSHOT"))
 val rdgCoreVersion =
-  sys.props.getOrElse("rdg.core.version", sys.env.getOrElse("RDG_CORE_VERSION", "0.1.0"))
+  sys.props.getOrElse("rdg.core.version", sys.env.getOrElse("RDG_CORE_VERSION", "0.2.0"))
 
 // The modules, and a development build of core, come from the repository's own Maven repository, everything else,
 // a core release included, from Maven Central; neither Maven local nor Ivy local takes part. -Drdg.local.repo /

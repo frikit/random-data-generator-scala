@@ -85,10 +85,12 @@ lazy val moduleSettings = bridgeSettings ++ Seq(
   Compile / doc / scalacOptions += "-no-link-warnings",
   headerLicense := Some(header),
   headerMappings := headerMappings.value + (HeaderFileType.scala -> HeaderCommentStyle.cStyleBlockComment),
-  // No baseline before the first release; then every module is checked against apiBaselineVersion.
+  // No baseline before the first release; then every module is checked against apiBaselineVersion. MiMa reads only
+  // the baseline's own jar, so it is resolved without its dependencies: a baseline that depends on an older core
+  // downloads no jar that dependency-checksums.txt does not list.
   mimaPreviousArtifacts := {
     if (apiBaselineVersion.isEmpty) Set.empty
-    else Set(organization.value %% moduleName.value % apiBaselineVersion)
+    else Set((organization.value %% moduleName.value % apiBaselineVersion).intransitive())
   },
   mimaFailOnNoPrevious := apiBaselineVersion.nonEmpty,
   // MiMa's report, compared with the accepted-breaks file of the development line (project/AcceptedBreaks.scala): it
