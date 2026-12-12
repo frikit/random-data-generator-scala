@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The modules build against, and their POMs depend on, `io.github.frikit:random-data-generator-core:0.2.0` from
+  Maven Central. Core 0.2.0 changes nothing a user can notice, as the
+  [core changelog](https://github.com/frikit/random-data-generator-core/blob/main/CHANGELOG.md) says.
 - The release workflow attests the build provenance of each module's jar, sources jar, Scaladoc jar and POM before it
   uploads them to the Central Portal, and attaches them to the GitHub Release. For releases after 0.1.0,
   `gh attestation verify --repo frikit/random-data-generator-scala <jar>` verifies a downloaded jar; 0.1.0 is checked
