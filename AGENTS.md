@@ -158,8 +158,8 @@ Eight repositories under [github.com/frikit](https://github.com/frikit), checked
 | [random-data-generator-scala-examples](https://github.com/frikit/random-data-generator-scala-examples) | Showcase projects in Scala | core, scala |
 
 A repository that builds against another takes its release from Maven Central. To use a change that is not released
-yet, it pins one of that repository's merged commits as a development build, such as `0.2.0-dev.<sha12>`, which the
-install scripts build; `0.2.0` is the next release of the pinned repository
+yet, it pins one of that repository's merged commits as a development build, such as `0.3.0-dev.<sha12>`, which the
+install scripts build; `0.3.0` is the next release of the pinned repository
 ([dependency reproducibility](docs/development/dependency-reproducibility.md#moving-the-pinned-core)). A change that
 crosses repositories lands in this order:
 core first, then each repository moves its pin to the merged commit (java before kotlin), the benchmarks and

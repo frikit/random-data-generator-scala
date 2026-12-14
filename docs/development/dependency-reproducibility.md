@@ -32,7 +32,7 @@ defaults, Ivy local and Maven Central. They are consumer simulations and have no
 core's `main`; the java and kotlin repositories pin the same core. A core release, such as `0.1.0`, comes from Maven
 Central: `coreRevision` names the commit that it holds, `install_core.sh` does nothing, and the core jar is verified
 like any other. A development build is `<X.Y.Z>-dev.` followed by the first 12 characters of `coreRevision`, such as
-`0.2.0-dev.<sha12>`, where `X.Y.Z` is core's next release: its development line without `-SNAPSHOT`, so the build
+`0.3.0-dev.<sha12>`, where `X.Y.Z` is core's next release: its development line without `-SNAPSHOT`, so the build
 sorts after the release before it. The checks accept any `X.Y.Z` of three numbers:
 `scripts/install_core.sh` builds that commit with core's own build and verification metadata, from the sibling checkout `../random-data-generator-core` (or
 `RDG_CORE_DIR`) when it has the commit and from GitHub otherwise, publishes it into `.rdg-local-repo/` with Gradle's
