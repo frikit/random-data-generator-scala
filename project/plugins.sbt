@@ -4,7 +4,7 @@
 externalResolvers := Seq(Resolver.DefaultMavenRepository)
 scalaCompilerBridgeResolvers := Seq(Resolver.DefaultMavenRepository)
 addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2")
-addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.4.4")
+addSbtPlugin("org.scoverage" % "sbt-scoverage" % "2.4.5")
 addSbtPlugin("com.typesafe" % "sbt-mima-plugin" % "1.2.1")
 addSbtPlugin("com.github.sbt" % "sbt-header" % "5.11.0")
 // The release workflow's ci-release command: it signs with sbt-pgp, and the workflow then uploads with sbt's
