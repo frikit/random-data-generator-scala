@@ -8,7 +8,7 @@ val localRepository = RdgBuild.localRepository(file(".").getCanonicalFile)
 val releaseVersion = RdgBuild.releaseVersion(facts)
 
 val scalaTestVersion = "3.2.20"
-val munitVersion = "1.3.6"
+val munitVersion = "1.3.7"
 
 ThisBuild / organization := "io.github.frikit"
 // sbt-dynver, which sbt-ci-release brings, derives version and isSnapshot from git; this build takes both from here.
