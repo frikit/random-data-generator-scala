@@ -94,13 +94,13 @@ fef88614e3093ff4c716819c6e4d8bfd2d5e9ac558f31d3700051c03398fe459  https/repo1.ma
 afa38537b87ad55c5f9be10aa97e210913ede04dc4f3997880cc3fb2eb574aea  https/repo1.maven.org/maven2/org/scalameta/common2_2.12/4.17.3/common2_2.12-4.17.3.jar
 b2f0f7c87daf9425add29d9c3df6175fb17f12791c8190fa8d857e3dd31dcf12  https/repo1.maven.org/maven2/org/scalameta/common_2.12/4.17.3/common_2.12-4.17.3.jar
 8f31cf547124906e44479de98b79855c78f040047ae1632c97561e702be5bcc2  https/repo1.maven.org/maven2/org/scalameta/io_2.12/4.17.3/io_2.12-4.17.3.jar
-b72cf2ec6f1ded7d2f8627d8941664b53a12f2c951e9346b5e75900414f4e0e4  https/repo1.maven.org/maven2/org/scalameta/junit-interface/1.3.6/junit-interface-1.3.6.jar
+373b8b15d341b00dc4a0d7b3a662b32dc6ad227b87b5dcaa674f4c0403379464  https/repo1.maven.org/maven2/org/scalameta/junit-interface/1.3.7/junit-interface-1.3.7.jar
 0eb8d1612259eb884898470edd451f7788ebf98d54be1700554a7d8414ff0ae6  https/repo1.maven.org/maven2/org/scalameta/mdoc-parser_2.12/2.9.1/mdoc-parser_2.12-2.9.1.jar
 c82f7b0e9e4d928daeabbe73ded0e7d9012e657c3333338b7fc85fdf853742f8  https/repo1.maven.org/maven2/org/scalameta/metaconfig-core_2.12/0.18.7/metaconfig-core_2.12-0.18.7.jar
 09493616eda5a307220e5182042ad690ccd73ed206c7c450dd9577f08b4647e1  https/repo1.maven.org/maven2/org/scalameta/metaconfig-pprint_2.12/0.18.7/metaconfig-pprint_2.12-0.18.7.jar
 92f00dc48c703534f8192695df345ac52b4e5729fb98178b20b5807136a186c3  https/repo1.maven.org/maven2/org/scalameta/metaconfig-typesafe-config_2.12/0.18.7/metaconfig-typesafe-config_2.12-0.18.7.jar
-6ea7e6ca8ad9b76e32e00fcdb66fcb87ed6ce58487593214f3f169d790bc39b1  https/repo1.maven.org/maven2/org/scalameta/munit-diff_3/1.3.6/munit-diff_3-1.3.6.jar
-3db657e2ce6dce2d04d4f8aa09a3af9e15abcffbd36aeb8a3c37bee7a63f5da0  https/repo1.maven.org/maven2/org/scalameta/munit_3/1.3.6/munit_3-1.3.6.jar
+b25652b44f091ff26b6f1e1cf40d22ffc4ab3d939fc5e6d4c43608a49eec25e2  https/repo1.maven.org/maven2/org/scalameta/munit-diff_3/1.3.7/munit-diff_3-1.3.7.jar
+a3f578ef9a50b80c40c7cbb35af0134e99181a6a794848d26285281acf730d59  https/repo1.maven.org/maven2/org/scalameta/munit_3/1.3.7/munit_3-1.3.7.jar
 6b248064cccb2f22d630da76aafffd53f6dd35a9d20a7f5f1cf2f9b715861d0f  https/repo1.maven.org/maven2/org/scalameta/parsers_2.12/4.17.3/parsers_2.12-4.17.3.jar
 63a8930eb3b9c88cbcc4ce84b415bcd8fe0059d6f69045a24276bd86ffb2cb08  https/repo1.maven.org/maven2/org/scalameta/sbt-scalafmt_2.12_1.0/2.6.2/sbt-scalafmt_2.12_1.0-2.6.2.jar
 ec4601b43982de93d23c812fd570265ccbc1458a7d2283b05edc4330c26943a2  https/repo1.maven.org/maven2/org/scalameta/scalafmt-config_2.12/3.11.5/scalafmt-config_2.12-3.11.5.jar

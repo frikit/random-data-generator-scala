@@ -64,7 +64,7 @@ libraryDependencies ++= Seq(
 ```
 
 Each module brings `random-data-generator-core`, at the version it is built with. The ScalaTest module brings
-`scalatest-core` 3.2.20 and the MUnit module `munit` 1.3.6, the versions they are built and tested with. No bill of
+`scalatest-core` 3.2.20 and the MUnit module `munit` 1.3.7, the versions they are built and tested with. No bill of
 materials covers these modules, so declare each module's version.
 
 ## Scala API

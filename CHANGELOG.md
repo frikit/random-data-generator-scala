@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- `random-data-generator-munit` builds against, and its POM depends on, MUnit 1.3.7 (was 1.3.6).
+
 ## [0.2.0] - 2026-12-12
 
 ### Changed
